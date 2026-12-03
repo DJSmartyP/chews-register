@@ -3,6 +3,7 @@ import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearest
 import { createBackup, restoreBackup } from './backup.mjs';
 import { backupFilename, loadOwner, setOwner } from './owner.mjs';
 import { addPracticeCourses, isPracticeCourse, practiceAvailable } from './practice.mjs';
+import { actionIcons, attendanceIcons, icon } from './icons.mjs';
 
 const content = document.querySelector('#content');
 const status = document.querySelector('#status');
@@ -14,7 +15,11 @@ const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'sho
 const escape = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
-const button = (label, action, attrs = '') => `<button type="button" data-action="${action}" ${attrs}>${label}</button>`;
+const buttonLabel = (label, symbol) => `${symbol ? icon(symbol) : ''}<span class="button-label">${label}</span>`;
+const button = (label, action, attrs = '', symbol = actionIcons[action]) =>
+  `<button type="button" data-action="${action}" ${attrs}>${buttonLabel(label, symbol)}</button>`;
+const submitButton = (label, symbol, attrs = '') =>
+  `<button type="submit" ${attrs}>${buttonLabel(label, symbol)}</button>`;
 const lookup = () => state.courses.find(item => item.id === courseId);
 const showDate = date => longDate.format(fromKey(date));
 let state;
@@ -111,7 +116,7 @@ function coursePanel(course) {
     ${button('Add dog and handler', 'add-dog', 'class="primary"')}</div>
     <section class="stack"><h2>Dogs and handlers</h2>${active.map(dogCard).join('') ||
       '<p class="panel">Add a dog and handler to start taking attendance.</p>'}</section>
-    ${former.length ? `<details><summary>Former learners (${former.length})</summary><div class="stack">${former.map(dogCard).join('')}</div></details>` : ''}`;
+    ${former.length ? `<details><summary>${icon('disclosure')} Former learners (${former.length})</summary><div class="stack">${former.map(dogCard).join('')}</div></details>` : ''}`;
 }
 function sessionPanel(course) {
   const closed = course.closed.includes(date);
@@ -123,13 +128,14 @@ function sessionPanel(course) {
     ${streak(course, dog, date) >= 4 ? `<p class="warning">Four or more missed sessions in a row with no message</p>
       ${dog.left ? '' : button('Remove from future sessions', 'remove-after', `class="danger" data-dog="${dog.id}"`)}` : ''}</div>
     <div class="marks" role="group" aria-label="Attendance for ${escape(dog.name)}">
-    ${MARKS.map(([mark, label]) => button(`<span>${mark}</span><small>${label}</small>`, 'mark',
-      `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${entries[dog.id] === mark}"`)).join('')}</div></article>`;
+    ${MARKS.map(([mark, label]) => button(`<span class="mark-symbol">${icon(attendanceIcons[mark])}
+      ${mark === '✓' ? '' : `<span class="mark-code" aria-hidden="true">${mark}</span>`}</span><span class="mark-name">${label}</span>`, 'mark',
+      `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${entries[dog.id] === mark}"`, null)).join('')}</div></article>`;
   return `${hero(course.name, `${showDate(date)} · ${course.time}`, { section: sessionSection })}
     <div class="toolbar"><div class="row-actions">${button('Weekly register', 'history')}${button('Course details', 'course')}
     ${shift(date, -7) >= course.start ? button('Previous session', 'session-back') : ''}
     ${button('Next session', 'session-next')}</div>
-    ${closed ? button('Reopen session', 'close-session') : marked ? '' : button('Skip this date', 'close-session')}</div>
+    ${closed ? button('Reopen session', 'close-session', '', 'reopen') : marked ? '' : button('Skip this date', 'close-session')}</div>
     <section class="stack"><h2>${closed ? 'Session closed' : `Attendance · ${marked} of ${dogs.length} marked`}</h2>
     ${closed ? '<p class="panel">This date is skipped for attendance and absence streaks.</p>' :
       dogs.map(attendance).join('') || '<p class="panel">No dogs enrolled for this date. Open course details to add a dog and handler.</p>'}</section>`;
@@ -160,19 +166,25 @@ function backupPanel() {
         <form data-form="export"><label>Backup password <input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
         <p class="muted">Use at least 12 characters. Keep the password somewhere separate from the email so you can restore the file later.</p>
         <label>Confirm password <input type="password" name="confirm" minlength="12" required autocomplete="new-password"></label>
-        <div class="row-actions"><button class="primary" ${storageError ? 'disabled' : ''}>Save backup to this device</button></div>
+        <div class="row-actions">${submitButton('Save backup to this device', 'download', `class="primary" ${storageError ? 'disabled' : ''}`)}</div>
         <p id="backup-result" class="backup-result" role="status"></p></form>
         <div class="backup-instructions">
           <h3>Send the file by email</h3>
           <p>Once you’re online, open Gmail or your email app, choose who to send it to, and attach the <strong>.chewsbackup</strong> file from Downloads.</p>
-          <details><summary>Private GitHub storage</summary>
-          <a class="backup-link" href="https://github.com/DJSmartyP/chews-register-backups" target="_blank" rel="noopener noreferrer">Open private GitHub repository</a></details>
+          <details><summary>${icon('disclosure')} Private GitHub storage</summary>
+          <a class="backup-link" href="https://github.com/DJSmartyP/chews-register-backups" target="_blank" rel="noopener noreferrer">${icon('archive')} Open private GitHub repository</a></details>
         </div>
       </article>
       <article class="panel"><h2>Restore backup</h2><p>Choose a backup under your register name. Restoring replaces the register on this tablet.</p>
-        <form data-form="restore"><label>Backup file <input type="file" name="file" accept=".chewsbackup" required></label>
+        <form data-form="restore"><label>Backup file
+          <span class="file-picker">
+            <input type="file" name="file" accept=".chewsbackup" required>
+            <span class="file-picker-face" aria-hidden="true">${icon('folder')} Choose file</span>
+            <span class="file-picker-name muted" aria-hidden="true">No file chosen</span>
+          </span>
+        </label>
         <label>Backup password <input type="password" name="password" required autocomplete="off"></label>
-        <div class="row-actions"><button>Restore backup</button></div></form></article>
+        <div class="row-actions">${submitButton('Restore backup', 'upload')}</div></form></article>
     </div>`;
 }
 function render() {
@@ -187,7 +199,7 @@ function render() {
         <p>Use the same name if you set up the register on a replacement tablet.</p>
         <form data-form="owner">
           <label>Your name <input name="owner" required maxlength="50" autocomplete="name"></label>
-          <div class="row-actions"><button class="primary">Continue</button></div>
+          <div class="row-actions">${submitButton('Continue', 'check', 'class="primary"')}</div>
         </form>
       </article></div>`;
     return;
@@ -211,7 +223,7 @@ function lookupSafe() {
 }
 function openEditor(title, kind, fields) {
   dialog.innerHTML = `<h2 id="editor-title">${title}</h2><form data-form="${kind}">${fields}
-    <div class="row-actions"><button class="primary">Save</button>${button('Cancel', 'cancel')}</div></form>
+    <div class="row-actions">${submitButton('Save', 'save', 'class="primary"')}${button('Cancel', 'cancel')}</div></form>
     <p class="warning" id="editor-error" role="alert"></p>`;
   dialog.showModal();
 }
@@ -317,6 +329,11 @@ document.addEventListener('click', event => {
   }
 });
 content.addEventListener('change', event => {
+  const filePicker = event.target.closest('.file-picker');
+  if (filePicker) {
+    filePicker.querySelector('.file-picker-name').textContent = event.target.files[0]?.name || 'No file chosen';
+    return;
+  }
   if (event.target.id === 'day-picker' && event.target.value) {
     date = event.target.value;
     render();
@@ -329,7 +346,7 @@ document.addEventListener('submit', async event => {
   const form = event.target;
   const data = new FormData(form);
   const value = key => data.get(key)?.trim();
-  const submit = form.querySelector('button:not([type])');
+  const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;
   status.textContent = '';
   try {
@@ -403,6 +420,9 @@ window.addEventListener('offline', updateOffline);
 window.addEventListener('storage', () => {
   refreshState();
   render();
+});
+navigation.querySelectorAll('button').forEach(control => {
+  control.innerHTML = buttonLabel(escape(control.textContent), actionIcons[control.dataset.action]);
 });
 refreshState();
 render();
