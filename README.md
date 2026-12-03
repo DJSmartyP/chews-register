@@ -14,6 +14,8 @@ Add this directory's contents to a dedicated repository. In **Settings → Pages
 
 In **Courses → Practice registers**, select **Load six weeks of practice data**. The app adds two fictional classes on this device, including former learners and learners flagged for four no-message absences. Real classes are kept in their own list. Loading the examples again preserves existing classes and their marks.
 
+Open a course and select **Register history** to review past sessions. Former learners are labelled with their leaving date, and later sessions are shaded in their rows.
+
 ## Back up the tablet
 
 The working register and its owner name save in the tablet's browser storage. Set the owner name once when prompted, including when upgrading an existing register. Use the same name when setting up a replacement device. Name matching ignores capitalisation and extra spaces.
