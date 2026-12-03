@@ -1,11 +1,13 @@
 import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearestSession,
   enrolledOn, streak, load, save, validate } from './model.mjs';
 import { createBackup, restoreBackup } from './backup.mjs';
+import { backupFilename, loadOwner, setOwner } from './owner.mjs';
 
 const content = document.querySelector('#content');
 const status = document.querySelector('#status');
 const dialog = document.querySelector('#editor');
 const offline = document.querySelector('#offline');
+const navigation = document.querySelector('.nav');
 const longDate = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const escape = value => String(value).replace(/[&<>"']/g, char => ({
@@ -21,8 +23,16 @@ let date = dateKey();
 let weekEnd;
 let readyOffline = false;
 let storageError = '';
+let owner = '';
+let ownerError = '';
 
 function refreshState() {
+  try {
+    owner = loadOwner(localStorage);
+    ownerError = '';
+  } catch {
+    ownerError = 'The tablet could not open the local profile. Check that browser storage is available.';
+  }
   try {
     state = load(localStorage);
     storageError = '';
@@ -125,22 +135,38 @@ function historyPanel(course) {
     <p class="muted">✓ Present · A Called in · – No message · P Present, fee covered</p></section>`;
 }
 function backupPanel() {
-  return `${hero('Backups', 'Save an encrypted copy of the register, or restore one on this tablet.')}
+  return `${hero('Backups', `Register owner · ${owner}`)}
     <div class="stack">
       <article class="panel"><h2>Export backup</h2>
-        <p>Downloads a password-protected file. Keep the password somewhere safe and upload the file to your private GitHub backup repository when online.</p>
+        <p>Downloads an encrypted file under your register name. Keep the password somewhere safe and upload the file to your private GitHub backup repository when online.</p>
         <form data-form="export"><label>Backup password <input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
         <label>Confirm password <input type="password" name="confirm" minlength="12" required autocomplete="new-password"></label>
         <div class="row-actions"><button class="primary" ${storageError ? 'disabled' : ''}>Download backup</button>
         <a class="backup-link" href="https://github.com/DJSmartyP/chews-register-backups" target="_blank" rel="noopener noreferrer">Open private GitHub repository</a></div></form>
       </article>
-      <article class="panel"><h2>Restore backup</h2><p>Restoring replaces the register on this tablet.</p>
+      <article class="panel"><h2>Restore backup</h2><p>Choose a backup under your register name. Restoring replaces the register on this tablet.</p>
         <form data-form="restore"><label>Backup file <input type="file" name="file" accept=".chewsbackup" required></label>
         <label>Backup password <input type="password" name="password" required autocomplete="off"></label>
         <div class="row-actions"><button>Restore backup</button></div></form></article>
     </div>`;
 }
 function render() {
+  navigation.hidden = Boolean(ownerError) || !owner;
+  if (ownerError) {
+    content.innerHTML = `<div class="stack">${hero('Register unavailable', ownerError)}</div>`;
+    return;
+  }
+  if (!owner) {
+    content.innerHTML = `<div class="stack">${hero('Set up your register', 'Enter the name you want to use for your backups.', true)}
+      <article class="panel">
+        <p>Use the same name if you set up the register on a replacement tablet.</p>
+        <form data-form="owner">
+          <label>Your name <input name="owner" required maxlength="50" autocomplete="name"></label>
+          <div class="row-actions"><button class="primary">Continue</button></div>
+        </form>
+      </article></div>`;
+    return;
+  }
   const course = lookupSafe();
   const nav = ['course', 'session', 'history'].includes(screen) ? 'courses' : screen;
   document.querySelectorAll('.nav button').forEach(item => {
@@ -277,7 +303,10 @@ document.addEventListener('submit', async event => {
   submit.disabled = true;
   status.textContent = '';
   try {
-    if (kind === 'course') {
+    if (kind === 'owner') {
+      owner = setOwner(localStorage, value('owner'));
+      screen = 'today';
+    } else if (kind === 'course') {
       const id = value('id');
       persist(next => {
         const course = id ? viewedCourse(next) : { id: crypto.randomUUID(), dogs: [], marks: {}, closed: [] };
@@ -298,11 +327,12 @@ document.addEventListener('submit', async event => {
       }, 'Dog and handler details saved.');
     } else if (kind === 'export') {
       if (data.get('password') !== data.get('confirm')) throw new Error('The passwords do not match.');
-      const encrypted = await createBackup(load(localStorage), data.get('password'));
+      const backupOwner = loadOwner(localStorage);
+      const encrypted = await createBackup(load(localStorage), data.get('password'), backupOwner);
       const url = URL.createObjectURL(new Blob([encrypted], { type: 'application/octet-stream' }));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `chews-register-${dateKey()}.chewsbackup`;
+      link.download = backupFilename(backupOwner);
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       status.textContent = 'Backup file created.';
@@ -311,9 +341,14 @@ document.addEventListener('submit', async event => {
     } else if (kind === 'restore') {
       const file = data.get('file');
       if (file.size > 10 * 1024 * 1024) throw new Error('This file is too large to be a tablet register backup.');
-      const restored = await restoreBackup(await file.text(), data.get('password'));
-      if (!window.confirm(`Replace the register on this tablet with this backup of ${restored.courses.length} course(s)?`)) return;
-      save(localStorage, restored);
+      const backupOwner = loadOwner(localStorage);
+      const restored = await restoreBackup(await file.text(), data.get('password'), backupOwner);
+      if (backupOwner !== loadOwner(localStorage)) throw new Error('The local profile changed. Try restoring again.');
+      const message = restored.legacy
+        ? `This older backup has no register name. Restore it as ${backupOwner} and replace the register on this tablet?`
+        : `Replace the register on this tablet with this backup of ${restored.state.courses.length} course(s)?`;
+      if (!window.confirm(message)) return;
+      save(localStorage, restored.state);
       refreshState();
       status.textContent = 'Backup restored to this tablet.';
       form.reset();

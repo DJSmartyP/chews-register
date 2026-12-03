@@ -12,4 +12,8 @@ Add this directory's contents to a dedicated repository. In **Settings → Pages
 
 ## Back up the tablet
 
-The working register saves in the tablet's browser storage. In **Backups**, create a password-encrypted file. Use **Open private GitHub repository** and choose **Add file → Upload files** to upload the exported `.chewsbackup` file using an account with write access. Keep the password separately. **Restore backup** imports the file and replaces the tablet's copy after confirmation.
+The working register and its owner name save in the tablet's browser storage. Set the owner name once when prompted, including when upgrading an existing register. Use the same name when setting up a replacement device. Name matching ignores capitalisation and extra spaces.
+
+In **Backups**, create a password-encrypted file. The download includes the owner name, timestamp and a unique suffix, so multiple backups can share a GitHub folder. Use **Open private GitHub repository** and choose **Add file → Upload files** with an account that has write access. Keep the password separately.
+
+**Restore backup** checks the owner name stored inside the encrypted file and replaces the tablet's register after confirmation. Older backups made before the name prompt can still be restored with their password after confirming which local profile the register belongs to.
