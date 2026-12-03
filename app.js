@@ -1,0 +1,349 @@
+import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearestSession,
+  enrolledOn, streak, load, save, validate } from './model.mjs';
+import { createBackup, restoreBackup } from './backup.mjs';
+
+const content = document.querySelector('#content');
+const status = document.querySelector('#status');
+const dialog = document.querySelector('#editor');
+const offline = document.querySelector('#offline');
+const longDate = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const escape = value => String(value).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+const button = (label, action, attrs = '') => `<button type="button" data-action="${action}" ${attrs}>${label}</button>`;
+const lookup = () => state.courses.find(item => item.id === courseId);
+const showDate = date => longDate.format(fromKey(date));
+let state;
+let screen = 'today';
+let courseId;
+let date = dateKey();
+let weekEnd;
+let readyOffline = false;
+let storageError = '';
+
+function refreshState() {
+  try {
+    state = load(localStorage);
+    storageError = '';
+  } catch {
+    storageError = 'The tablet could not open the saved register. You can recover it with Restore backup.';
+  }
+}
+function persist(change, message) {
+  const next = load(localStorage);
+  change(next);
+  save(localStorage, validate(next));
+  state = next;
+  status.textContent = message;
+}
+function hero(title, sub, art = false) {
+  return `<section class="hero"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
+    ${art ? '<img src="./assets/mixed-ability.webp" alt="" width="145" height="145">' : ''}</section>`;
+}
+function courseList(courses, byDay) {
+  return courses.map(course => `<article class="panel course-row">
+    <div><h2>${escape(course.name)}</h2><p class="muted">${byDay ? '' : WEEKDAYS[course.day] + ' · '}${course.time}</p></div>
+    ${button(byDay ? 'Take register' : 'Open course', byDay ? 'session' : 'course',
+       `class="primary" data-course="${course.id}"`)}
+    </article>`).join('');
+}
+function todayPanel() {
+  const courses = state.courses.filter(course => sessionOn(course, date)).sort((a, b) => a.time.localeCompare(b.time));
+  const otherDay = date !== dateKey();
+  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), true)}
+    <div class="toolbar"><div class="row-actions">${button('Previous day', 'day-back')}${button('Next day', 'day-next')}
+    ${otherDay ? button('Back to today', 'today') : ''}</div>
+    <label>Choose a date <input type="date" id="day-picker" value="${date}"></label></div>
+    <div class="stack">${courseList(courses, true) || '<article class="panel"><h2>No classes scheduled</h2><p>Choose another date or add a weekly class in Courses.</p></article>'}</div>`;
+}
+function coursesPanel() {
+  const courses = [...state.courses].sort((a, b) => ((a.day + 6) % 7 - (b.day + 6) % 7) || a.time.localeCompare(b.time));
+  return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', true)}
+    <div class="toolbar">${button('Add a weekly course', 'add-course', 'class="primary"')}</div>
+    <div class="stack">${courseList(courses, false) || '<article class="panel"><h2>No courses yet</h2><p>Add your first weekly course to start taking attendance.</p></article>'}</div>`;
+}
+function dogTitle(dog) {
+  return `<h3>${escape(dog.name)}</h3><p class="muted">${escape(dog.handler)}</p>`;
+}
+function standardLabel(dog) {
+  return STANDARDS.find(([code]) => code === dog.standard)[1];
+}
+function coursePanel(course) {
+  const dogCard = dog => `<article class="panel course-row"><div>${dogTitle(dog)}
+    ${dog.standard ? `<p>Current Standard · ${standardLabel(dog)}</p>` : ''}
+    ${dog.notes ? `<p>${escape(dog.notes)}</p>` : ''}
+    ${dog.left ? `<p class="muted">Left course · ${showDate(dog.left)}</p>` : ''}</div>
+    <div class="row-actions">${button('Edit details', 'edit-dog', `data-dog="${dog.id}"`)}
+    ${dog.left ? '' : button('Remove from course', 'remove-dog', `class="danger" data-dog="${dog.id}"`)}</div></article>`;
+  const active = course.dogs.filter(dog => !dog.left);
+  const former = course.dogs.filter(dog => dog.left);
+  return `${hero(course.name, `Every ${WEEKDAYS[course.day]} at ${course.time}`)}
+    <div class="toolbar"><div class="row-actions">${button('All courses', 'courses')}${button('Edit course', 'edit-course')}
+    ${button('Weekly register', 'history')}${button('Open next session', 'next-session')}</div>
+    ${button('Add dog and handler', 'add-dog', 'class="primary"')}</div>
+    <section class="stack"><h2>Dogs and handlers</h2>${active.map(dogCard).join('') ||
+      '<p class="panel">Add a dog and handler to start taking attendance.</p>'}</section>
+    ${former.length ? `<details><summary>Former learners (${former.length})</summary><div class="stack">${former.map(dogCard).join('')}</div></details>` : ''}`;
+}
+function sessionPanel(course) {
+  const closed = course.closed.includes(date);
+  const dogs = course.dogs.filter(dog => enrolledOn(dog, date));
+  const entries = course.marks[date] || {};
+  const marked = dogs.filter(dog => entries[dog.id]).length;
+  const attendance = dog => `<article class="panel dog-row"><div>${dogTitle(dog)}
+    ${dog.notes ? `<p><strong>Dog notes</strong> · ${escape(dog.notes)}</p>` : ''}
+    ${streak(course, dog, date) >= 4 ? `<p class="warning">Four or more missed sessions in a row with no message</p>
+      ${dog.left ? '' : button('Remove from future sessions', 'remove-after', `class="danger" data-dog="${dog.id}"`)}` : ''}</div>
+    <div class="marks" role="group" aria-label="Attendance for ${escape(dog.name)}">
+    ${MARKS.map(([mark, label]) => button(`<span>${mark}</span><small>${label}</small>`, 'mark',
+      `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${entries[dog.id] === mark}"`)).join('')}</div></article>`;
+  return `${hero(course.name, `${showDate(date)} · ${course.time}`)}
+    <div class="toolbar"><div class="row-actions">${button('Weekly register', 'history')}${button('Course details', 'course')}
+    ${shift(date, -7) >= course.start ? button('Previous session', 'session-back') : ''}
+    ${button('Next session', 'session-next')}</div>
+    ${closed ? button('Reopen session', 'close-session') : marked ? '' : button('Skip this date', 'close-session')}</div>
+    <section class="stack"><h2>${closed ? 'Session closed' : `Attendance · ${marked} of ${dogs.length} marked`}</h2>
+    ${closed ? '<p class="panel">This date is skipped for attendance and absence streaks.</p>' :
+      dogs.map(attendance).join('') || '<p class="panel">No dogs enrolled for this date. Open course details to add a dog and handler.</p>'}</section>`;
+}
+function historyPanel(course) {
+  const dates = Array.from({ length: 8 }, (_, index) => shift(weekEnd, (index - 7) * 7)).filter(day => day >= course.start);
+  const visible = course.dogs.filter(dog => dates.some(day => enrolledOn(dog, day)));
+  return `${hero('Weekly register', course.name)}
+    <div class="toolbar"><div class="row-actions">${button('Course details', 'course')}
+    ${shift(weekEnd, -56) >= course.start ? button('Earlier weeks', 'history-back') : ''}
+    ${button('Later weeks', 'history-next')}</div></div>
+    <section class="stack"><div class="panel table-scroll" tabindex="0" aria-label="Weekly register">
+    <table><thead><tr><th scope="col">Dog and handler</th>${dates.map(day => `<th scope="col">${button(
+      shortDate.format(fromKey(day)), 'history-date', `data-date="${day}" aria-label="${showDate(day)}"`)}</th>`).join('')}
+    <th scope="col">Current Standard</th></tr></thead><tbody>
+    ${visible.map(dog => `<tr><th scope="row">${escape(dog.name)}<br><span class="muted">${escape(dog.handler)}</span></th>
+      ${dates.map(day => `<td>${course.closed.includes(day) ? 'Closed' : course.marks[day]?.[dog.id] || ''}</td>`).join('')}
+      <td aria-label="${standardLabel(dog)}">${dog.standard}</td></tr>`).join('') ||
+      `<tr><td colspan="${dates.length + 2}">No dogs enrolled for these dates.</td></tr>`}</tbody></table></div>
+    <p class="muted">✓ Present · A Called in · – No message · P Present, fee covered</p></section>`;
+}
+function backupPanel() {
+  return `${hero('Backups', 'Save an encrypted copy of the register, or restore one on this tablet.')}
+    <div class="stack">
+      <article class="panel"><h2>Export backup</h2>
+        <p>Downloads a password-protected file. Keep the password somewhere safe and upload the file to your private GitHub backup repository when online.</p>
+        <form data-form="export"><label>Backup password <input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
+        <label>Confirm password <input type="password" name="confirm" minlength="12" required autocomplete="new-password"></label>
+        <div class="row-actions"><button class="primary" ${storageError ? 'disabled' : ''}>Download backup</button>
+        <a class="backup-link" href="https://github.com/DJSmartyP/chews-register-backups" target="_blank" rel="noopener noreferrer">Open private GitHub repository</a></div></form>
+      </article>
+      <article class="panel"><h2>Restore backup</h2><p>Restoring replaces the register on this tablet.</p>
+        <form data-form="restore"><label>Backup file <input type="file" name="file" accept=".chewsbackup" required></label>
+        <label>Backup password <input type="password" name="password" required autocomplete="off"></label>
+        <div class="row-actions"><button>Restore backup</button></div></form></article>
+    </div>`;
+}
+function render() {
+  const course = lookupSafe();
+  const nav = ['course', 'session', 'history'].includes(screen) ? 'courses' : screen;
+  document.querySelectorAll('.nav button').forEach(item => {
+    if (item.dataset.action === nav) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+  if (screen === 'backup') content.innerHTML = backupPanel();
+  else if (storageError) content.innerHTML = `${hero('Register unavailable', storageError)}<div class="toolbar">${button('Open backups', 'backup')}</div>`;
+  else if (screen === 'today') content.innerHTML = todayPanel();
+  else if (screen === 'course' && course) content.innerHTML = coursePanel(course);
+  else if (screen === 'session' && course) content.innerHTML = sessionPanel(course);
+  else if (screen === 'history' && course) content.innerHTML = historyPanel(course);
+  else content.innerHTML = coursesPanel();
+}
+function lookupSafe() {
+  return state && lookup();
+}
+function openEditor(title, kind, fields) {
+  dialog.innerHTML = `<h2 id="editor-title">${title}</h2><form data-form="${kind}">${fields}
+    <div class="row-actions"><button class="primary">Save</button>${button('Cancel', 'cancel')}</div></form>
+    <p class="warning" id="editor-error" role="alert"></p>`;
+  dialog.showModal();
+}
+function editCourse(course) {
+  const courseDay = course?.day ?? fromKey(date).getDay();
+  const hasHistory = course && (Object.keys(course.marks).length || course.closed.length);
+  openEditor(course ? 'Edit weekly course' : 'Add a weekly course', 'course', `
+    <label>Course name <input name="name" required maxlength="80" value="${escape(course?.name || '')}"></label>
+    <label>Repeats every <select name="day" ${hasHistory ? 'disabled' : ''}>${WEEKDAYS.map((day, i) =>
+      `<option value="${i}" ${i === courseDay ? 'selected' : ''}>${day}</option>`).join('')}</select></label>
+    <label>Class time <input name="time" type="time" required value="${course?.time || ''}"></label>
+    <label>Start date <input name="start" type="date" required ${hasHistory ? 'disabled' : ''} value="${course?.start || date}"></label>
+    ${hasHistory ? '<p class="muted">The weekday and start date are fixed once a course has register history.</p>' : ''}
+    <input type="hidden" name="id" value="${course?.id || ''}">`);
+}
+function editDog(course, dog) {
+  const hasMarks = dog && Object.values(course.marks).some(entries => entries[dog.id]);
+  openEditor(dog ? 'Edit dog and handler' : 'Add dog and handler', 'dog', `
+    <label>Dog name <input name="name" required maxlength="80" value="${escape(dog?.name || '')}"></label>
+    <label>Handler name <input name="handler" required maxlength="80" value="${escape(dog?.handler || '')}"></label>
+    <label>Joined course <input name="joined" type="date" required ${hasMarks ? 'disabled' : ''} value="${dog?.joined || dateKey()}"></label>
+    <label>Current Standard <select name="standard">${STANDARDS.map(([code, label]) =>
+      `<option value="${code}" ${dog?.standard === code ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    <label>Dog notes <textarea name="notes" maxlength="2000" rows="3">${escape(dog?.notes || '')}</textarea></label>
+    <input type="hidden" name="id" value="${dog?.id || ''}">`);
+}
+function viewedCourse(next) {
+  const course = next.courses.find(item => item.id === courseId);
+  if (!course) throw new Error('This course is no longer available.');
+  return course;
+}
+function setMark(dogId, mark) {
+  persist(next => {
+    const course = viewedCourse(next);
+    if (!sessionOn(course, date) || course.closed.includes(date) ||
+        !course.dogs.some(dog => dog.id === dogId && enrolledOn(dog, date))) {
+      throw new Error('This learner is unavailable for this date.');
+    }
+    const entries = course.marks[date] ||= {};
+    if (entries[dogId] === mark) delete entries[dogId];
+    else entries[dogId] = mark;
+    if (!Object.keys(entries).length) delete course.marks[date];
+  }, 'Attendance saved on this tablet.');
+}
+function removeDog(id, fromDate) {
+  const course = lookup();
+  const dog = course.dogs.find(item => item.id === id);
+  const lastMarked = Object.keys(course.marks).sort().findLast(day => course.marks[day][id]);
+  const effective = [fromDate, shift(dog.joined, 1), lastMarked ? shift(lastMarked, 1) : ''].sort().at(-1);
+  if (window.confirm(`Remove ${dog.name} from sessions from ${showDate(effective)}? Their previous marks will stay in the register.`)) {
+    persist(next => { viewedCourse(next).dogs.find(item => item.id === id).left = effective; }, 'Course list updated.');
+  }
+}
+document.addEventListener('click', event => {
+  const target = event.target.closest('button[data-action]');
+  if (!target) return;
+  const { action, course: selected, dog, mark, date: selectedDate } = target.dataset;
+  if (selected) courseId = selected;
+  const course = lookupSafe();
+  status.textContent = '';
+  try {
+    switch (action) {
+      case 'today': screen = 'today'; date = dateKey(); break;
+      case 'courses': screen = 'courses'; break;
+      case 'backup': screen = 'backup'; break;
+      case 'course': screen = 'course'; break;
+      case 'session': screen = 'session'; break;
+      case 'day-back': date = shift(date, -1); break;
+      case 'day-next': date = shift(date, 1); break;
+      case 'session-back': date = shift(date, -7); break;
+      case 'session-next': date = shift(date, 7); break;
+      case 'next-session': date = nearestSession(course, dateKey()); screen = 'session'; break;
+      case 'history': weekEnd = screen === 'session' ? date : nearestSession(course, dateKey()); screen = 'history'; break;
+      case 'history-date': date = selectedDate; screen = 'session'; break;
+      case 'history-back': weekEnd = shift(weekEnd, -56); break;
+      case 'history-next': weekEnd = shift(weekEnd, 56); break;
+      case 'add-course': editCourse(); return;
+      case 'edit-course': editCourse(course); return;
+      case 'add-dog': editDog(course); return;
+      case 'edit-dog': editDog(course, course.dogs.find(item => item.id === dog)); return;
+      case 'cancel': dialog.close(); return;
+      case 'mark': setMark(dog, mark); break;
+      case 'remove-after': removeDog(dog, shift(date, 1)); break;
+      case 'remove-dog': removeDog(dog, dateKey()); break;
+      case 'close-session':
+        persist(next => {
+          const saved = viewedCourse(next);
+          if (saved.closed.includes(date)) saved.closed = saved.closed.filter(day => day !== date);
+          else if (!Object.keys(saved.marks[date] || {}).length) saved.closed.push(date);
+        }, 'Session updated.');
+        break;
+      default: return;
+    }
+    render();
+    if (action === 'mark') content.querySelector(`[data-dog="${dog}"][data-mark="${mark}"]`)?.focus({ preventScroll: true });
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+content.addEventListener('change', event => {
+  if (event.target.id === 'day-picker' && event.target.value) {
+    date = event.target.value;
+    render();
+  }
+});
+document.addEventListener('submit', async event => {
+  const kind = event.target.dataset.form;
+  if (!kind) return;
+  event.preventDefault();
+  const form = event.target;
+  const data = new FormData(form);
+  const value = key => data.get(key)?.trim();
+  const submit = form.querySelector('button:not([type])');
+  submit.disabled = true;
+  status.textContent = '';
+  try {
+    if (kind === 'course') {
+      const id = value('id');
+      persist(next => {
+        const course = id ? viewedCourse(next) : { id: crypto.randomUUID(), dogs: [], marks: {}, closed: [] };
+        Object.assign(course, { name: value('name'), time: value('time') });
+        if (data.has('day')) Object.assign(course, { day: Number(value('day')), start: value('start') });
+        if (!id) next.courses.push(course);
+        courseId = course.id;
+      }, 'Course saved.');
+      screen = 'course';
+    } else if (kind === 'dog') {
+      persist(next => {
+        const course = viewedCourse(next);
+        const id = value('id');
+        const dog = id ? course.dogs.find(item => item.id === id) : { id: crypto.randomUUID(), left: '' };
+        Object.assign(dog, { name: value('name'), handler: value('handler'), notes: value('notes'), standard: value('standard') });
+        if (data.has('joined')) dog.joined = value('joined');
+        if (!id) course.dogs.push(dog);
+      }, 'Dog and handler details saved.');
+    } else if (kind === 'export') {
+      if (data.get('password') !== data.get('confirm')) throw new Error('The passwords do not match.');
+      const encrypted = await createBackup(load(localStorage), data.get('password'));
+      const url = URL.createObjectURL(new Blob([encrypted], { type: 'application/octet-stream' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `chews-register-${dateKey()}.chewsbackup`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      status.textContent = 'Backup file created.';
+      form.reset();
+      return;
+    } else if (kind === 'restore') {
+      const file = data.get('file');
+      if (file.size > 10 * 1024 * 1024) throw new Error('This file is too large to be a tablet register backup.');
+      const restored = await restoreBackup(await file.text(), data.get('password'));
+      if (!window.confirm(`Replace the register on this tablet with this backup of ${restored.courses.length} course(s)?`)) return;
+      save(localStorage, restored);
+      refreshState();
+      status.textContent = 'Backup restored to this tablet.';
+      form.reset();
+    }
+    if (dialog.open) dialog.close();
+    render();
+  } catch (error) {
+    const errorOutput = dialog.open ? dialog.querySelector('#editor-error') : status;
+    errorOutput.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+function updateOffline() {
+  offline.textContent = readyOffline ? (navigator.onLine ? 'Ready offline' : 'Offline mode') : 'Preparing offline';
+}
+window.addEventListener('online', updateOffline);
+window.addEventListener('offline', updateOffline);
+window.addEventListener('storage', () => {
+  refreshState();
+  render();
+});
+refreshState();
+render();
+updateOffline();
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    readyOffline = true;
+    updateOffline();
+  }).catch(() => { offline.textContent = 'Offline setup unavailable'; });
+} else {
+  offline.textContent = 'Offline setup unavailable';
+}
