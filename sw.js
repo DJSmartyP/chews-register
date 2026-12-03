@@ -1,8 +1,8 @@
 const prefix = 'chews-register:' + self.registration.scope + ':';
-const version = prefix + 'v2';
+const version = prefix + 'v3';
 const shell = [
   './index.html', './styles.css', './app.js', './model.mjs', './backup.mjs', './owner.mjs',
-  './manifest.webmanifest', './assets/chews-lockup.webp', './assets/mixed-ability.webp',
+  './manifest.webmanifest', './assets/chews-lockup.webp', './assets/golden-retriever.png', './assets/border-collie.png',
   './assets/icon-192.png', './assets/icon-512.png'
 ];
 const files = new Set(shell.map(file => new URL(file, self.registration.scope).href));

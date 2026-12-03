@@ -47,9 +47,9 @@ function persist(change, message) {
   state = next;
   status.textContent = message;
 }
-function hero(title, sub, art = false) {
-  return `<section class="hero"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
-    ${art ? '<img src="./assets/mixed-ability.webp" alt="" width="145" height="145">' : ''}</section>`;
+function hero(title, sub, art = '') {
+  return `<section class="hero${art ? ' hero-with-art' : ''}"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
+    ${art ? `<img src="./assets/${art}.png" alt="" width="600" height="600">` : ''}</section>`;
 }
 function courseList(courses, byDay) {
   return courses.map(course => `<article class="panel course-row">
@@ -61,7 +61,7 @@ function courseList(courses, byDay) {
 function todayPanel() {
   const courses = state.courses.filter(course => sessionOn(course, date)).sort((a, b) => a.time.localeCompare(b.time));
   const otherDay = date !== dateKey();
-  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), true)}
+  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), 'golden-retriever')}
     <div class="toolbar"><div class="row-actions">${button('Previous day', 'day-back')}${button('Next day', 'day-next')}
     ${otherDay ? button('Back to today', 'today') : ''}</div>
     <label>Choose a date <input type="date" id="day-picker" value="${date}"></label></div>
@@ -69,7 +69,7 @@ function todayPanel() {
 }
 function coursesPanel() {
   const courses = [...state.courses].sort((a, b) => ((a.day + 6) % 7 - (b.day + 6) % 7) || a.time.localeCompare(b.time));
-  return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', true)}
+  return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', 'border-collie')}
     <div class="toolbar">${button('Add a weekly course', 'add-course', 'class="primary"')}</div>
     <div class="stack">${courseList(courses, false) || '<article class="panel"><h2>No courses yet</h2><p>Add your first weekly course to start taking attendance.</p></article>'}</div>`;
 }
@@ -137,12 +137,19 @@ function historyPanel(course) {
 function backupPanel() {
   return `${hero('Backups', `Register owner · ${owner}`)}
     <div class="stack">
-      <article class="panel"><h2>Export backup</h2>
-        <p>Downloads an encrypted file under your register name. Keep the password somewhere safe and upload the file to your private GitHub backup repository when online.</p>
+      <article class="panel"><h2>Save a backup</h2>
+        <p>Save an encrypted file to this device. This works offline.</p>
         <form data-form="export"><label>Backup password <input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
+        <p class="muted">Use at least 12 characters. Keep the password somewhere separate from the email so you can restore the file later.</p>
         <label>Confirm password <input type="password" name="confirm" minlength="12" required autocomplete="new-password"></label>
-        <div class="row-actions"><button class="primary" ${storageError ? 'disabled' : ''}>Download backup</button>
-        <a class="backup-link" href="https://github.com/DJSmartyP/chews-register-backups" target="_blank" rel="noopener noreferrer">Open private GitHub repository</a></div></form>
+        <div class="row-actions"><button class="primary" ${storageError ? 'disabled' : ''}>Save backup to this device</button></div>
+        <p id="backup-result" class="backup-result" role="status"></p></form>
+        <div class="backup-instructions">
+          <h3>Send the file by email</h3>
+          <p>Once you’re online, open Gmail or your email app, choose who to send it to, and attach the <strong>.chewsbackup</strong> file from Downloads.</p>
+          <details><summary>Private GitHub storage</summary>
+          <a class="backup-link" href="https://github.com/DJSmartyP/chews-register-backups" target="_blank" rel="noopener noreferrer">Open private GitHub repository</a></details>
+        </div>
       </article>
       <article class="panel"><h2>Restore backup</h2><p>Choose a backup under your register name. Restoring replaces the register on this tablet.</p>
         <form data-form="restore"><label>Backup file <input type="file" name="file" accept=".chewsbackup" required></label>
@@ -157,7 +164,7 @@ function render() {
     return;
   }
   if (!owner) {
-    content.innerHTML = `<div class="stack">${hero('Set up your register', 'Enter the name you want to use for your backups.', true)}
+    content.innerHTML = `<div class="stack">${hero('Set up your register', 'Enter the name you want to use for your backups.', 'golden-retriever')}
       <article class="panel">
         <p>Use the same name if you set up the register on a replacement tablet.</p>
         <form data-form="owner">
@@ -326,6 +333,8 @@ document.addEventListener('submit', async event => {
         if (!id) course.dogs.push(dog);
       }, 'Dog and handler details saved.');
     } else if (kind === 'export') {
+      const result = form.querySelector('#backup-result');
+      result.textContent = '';
       if (data.get('password') !== data.get('confirm')) throw new Error('The passwords do not match.');
       const backupOwner = loadOwner(localStorage);
       const encrypted = await createBackup(load(localStorage), data.get('password'), backupOwner);
@@ -335,7 +344,7 @@ document.addEventListener('submit', async event => {
       link.download = backupFilename(backupOwner);
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
-      status.textContent = 'Backup file created.';
+      result.textContent = `Backup prepared for download. Look for ${link.download} in Downloads.`;
       form.reset();
       return;
     } else if (kind === 'restore') {
@@ -356,7 +365,8 @@ document.addEventListener('submit', async event => {
     if (dialog.open) dialog.close();
     render();
   } catch (error) {
-    const errorOutput = dialog.open ? dialog.querySelector('#editor-error') : status;
+    const errorOutput = kind === 'export' ? form.querySelector('#backup-result') :
+      dialog.open ? dialog.querySelector('#editor-error') : status;
     errorOutput.textContent = error.message;
   } finally {
     submit.disabled = false;

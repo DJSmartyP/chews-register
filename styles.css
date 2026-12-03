@@ -34,7 +34,24 @@ button:hover { border-color: var(--green); }
 .backup-link { display: inline-grid; align-items: center; min-height: 46px; padding-inline: 6px; color: var(--green); font-weight: 650; }
 .danger { color: #852d1b; }
 .hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-radius: 20px; background: var(--green); color: white; padding: 24px clamp(16px, 4vw, 34px); min-height: 140px; }
-.hero img { width: clamp(80px, 17vw, 145px); aspect-ratio: 1; object-fit: contain; }
+.hero-with-art {
+  min-height: clamp(140px, 24vw, 215px);
+  padding-block: 10px;
+  background: radial-gradient(ellipse at 85% 73%, #37765b 0%, var(--green) 57%);
+}
+.hero-with-art img {
+  display: block;
+  flex: 0 0 auto;
+  width: clamp(84px, 22vw, 215px);
+  height: clamp(108px, 22vw, 195px);
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 9px 9px #05261965);
+}
+.backup-instructions { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
+.backup-instructions p { margin-top: 5px; }
+.backup-result:not(:empty) { background: var(--mint); border-radius: 8px; padding: 10px 12px; }
+.backup-result:empty { display: none; }
 h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
 h1 { font-size: clamp(1.85rem, 4vw, 2.7rem); line-height: 1.1; letter-spacing: -.04em; }
 h2 { font-size: 1.3rem; }

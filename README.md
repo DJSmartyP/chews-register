@@ -1,6 +1,6 @@
 # CHeWs Class Register
 
-An offline Android web app for recurring dog training courses, attendance, dog notes and Current Standard. The register starts empty. The artwork comes from the existing CHeWs website project.
+An offline Android web app for recurring dog training courses, attendance, dog notes and Current Standard. The register starts empty. It uses the CHeWs website logo and newly generated dog artwork.
 
 ## Run locally
 
@@ -14,6 +14,6 @@ Add this directory's contents to a dedicated repository. In **Settings → Pages
 
 The working register and its owner name save in the tablet's browser storage. Set the owner name once when prompted, including when upgrading an existing register. Use the same name when setting up a replacement device. Name matching ignores capitalisation and extra spaces.
 
-In **Backups**, create a password-encrypted file. The download includes the owner name, timestamp and a unique suffix, so multiple backups can share a GitHub folder. Use **Open private GitHub repository** and choose **Add file → Upload files** with an account that has write access. Keep the password separately.
+In **Backups**, select **Save backup to this device** to download a password-encrypted file. Find it in Downloads and attach it manually in your email app when online. The filename includes the owner name, timestamp and a unique suffix. If you use the private GitHub repository, upload the encrypted file with an account that has write access. Keep the password separately.
 
 **Restore backup** checks the owner name stored inside the encrypted file and replaces the tablet's register after confirmation. Older backups made before the name prompt can still be restored with their password after confirming which local profile the register belongs to.
