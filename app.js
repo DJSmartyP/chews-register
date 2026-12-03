@@ -176,13 +176,14 @@ function backupPanel() {
         </div>
       </article>
       <article class="panel"><h2>Restore backup</h2><p>Choose a backup under your register name. Restoring replaces the register on this tablet.</p>
-        <form data-form="restore"><label>Backup file
-          <span class="file-picker">
-            <input type="file" name="file" accept=".chewsbackup" required>
-            <span class="file-picker-face" aria-hidden="true">${icon('folder')} Choose file</span>
+        <form data-form="restore"><div class="file-field">
+          <strong id="backup-file-label">Backup file</strong>
+          <div class="file-picker">
+            <input id="backup-file" type="file" name="file" accept=".chewsbackup" aria-labelledby="backup-file-label" required>
+            <label class="file-picker-face" for="backup-file">${icon('folder')} Choose file</label>
             <span class="file-picker-name muted" aria-hidden="true">No file chosen</span>
-          </span>
-        </label>
+          </div>
+        </div>
         <label>Backup password <input type="password" name="password" required autocomplete="off"></label>
         <div class="row-actions">${submitButton('Restore backup', 'upload')}</div></form></article>
     </div>`;
