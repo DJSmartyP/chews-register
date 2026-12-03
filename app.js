@@ -156,7 +156,7 @@ function sessionPanel(course) {
     <div class="toolbar"><div class="row-actions">${button('Register history', 'history')}${button('Course details', 'course')}
     ${shift(date, -7) >= course.start ? button('Previous session', 'session-back') : ''}
     ${button('Next session', 'session-next')}</div>
-    ${closed ? button('Reopen session', 'close-session', '', 'reopen') : marked ? '' : button('Skip this date', 'close-session')}</div>
+    ${closed ? button('Reopen session', 'close-session', '', 'reopen') : marked ? '' : button('Close session', 'close-session')}</div>
     <section class="stack"><h2>${closed ? 'Session closed' : `Attendance · ${marked} of ${dogs.length} marked`}</h2>
     ${closed ? '<p class="panel">This date is skipped for attendance and absence streaks.</p>' :
       dogs.map(attendance).join('') || '<p class="panel">No dogs enrolled for this date. Open course details to add a dog and handler.</p>'}</section>`;

@@ -1,5 +1,5 @@
 const prefix = 'chews-register:' + self.registration.scope + ':';
-const version = prefix + 'v11';
+const version = prefix + 'v12';
 const shell = [
   './index.html', './styles.css', './app.js', './model.mjs', './backup.mjs', './owner.mjs', './practice.mjs', './icons.mjs',
   './firebase-config.mjs', './cloud-api.mjs', './cloud-backup.mjs',
