@@ -23,7 +23,8 @@ const paths = {
   phone: 'm7 3 3 4-2 3a13 13 0 0 0 6 6l3-2 4 3-1 4c-9 0-17-8-17-17Z',
   messageOff: 'M9 4h9a3 3 0 0 1 3 3v8m-3 3H8l-5 3V7a3 3 0 0 1 1-2m-2-2 20 19',
   covered: 'M3 6h18v12H3zM3 10h18m-13 4 2 2 4-4',
-  disclosure: 'm6 9 6 6 6-6'
+  disclosure: 'm6 9 6 6 6-6',
+  warning: 'M10.4 4a1.8 1.8 0 0 1 3.2 0l7.7 13.4A1.8 1.8 0 0 1 19.8 20H4.2a1.8 1.8 0 0 1-1.5-2.6ZM12 9v4m0 3h.01'
 };
 
 export const actionIcons = {

@@ -1,5 +1,5 @@
 import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearestSession,
-  enrolledOn, streak, load, save, validate } from './model.mjs';
+  enrolledOn, streak, pendingRemoval, REMOVAL_THRESHOLD, load, save, validate } from './model.mjs';
 import { createBackup, restoreBackup } from './backup.mjs';
 import { backupFilename, loadOwner, setOwner } from './owner.mjs';
 import { addPracticeCourses, isPracticeCourse, practiceAvailable } from './practice.mjs';
@@ -125,10 +125,12 @@ function sessionPanel(course) {
   const dogs = course.dogs.filter(dog => enrolledOn(dog, date));
   const entries = course.marks[date] || {};
   const marked = dogs.filter(dog => entries[dog.id]).length;
-  const attendance = dog => `<article class="panel dog-row"><div>${dogTitle(dog)}
+  const review = new Set(dogs.filter(dog => pendingRemoval(course, dog, date)).map(dog => dog.id));
+  const attendance = dog => `<article class="panel dog-row${review.has(dog.id) ? ' removal-row' : ''}"><div>${dogTitle(dog)}
     ${dog.notes ? `<p><strong>Dog notes</strong> · ${escape(dog.notes)}</p>` : ''}
-    ${streak(course, dog, date) >= 4 ? `<p class="warning">Four or more missed sessions in a row with no message</p>
-      ${dog.left ? '' : button('Remove from future sessions', 'remove-after', `class="danger" data-dog="${dog.id}"`)}` : ''}</div>
+    ${review.has(dog.id) ? `<p class="removal-label">${icon('warning')} Review removal</p>
+      <p class="muted">${REMOVAL_THRESHOLD} consecutive absences without a message.</p>
+      ${button('Remove from future sessions', 'remove-after', `class="danger" data-dog="${dog.id}"`)}` : ''}</div>
     <div class="marks" role="group" aria-label="Attendance for ${escape(dog.name)}">
     ${MARKS.map(([mark, label]) => button(`<span class="mark-symbol">${icon(attendanceIcons[mark])}
       ${mark === '✓' ? '' : `<span class="mark-code" aria-hidden="true">${mark}</span>`}</span><span class="mark-name">${label}</span>`, 'mark',
@@ -148,18 +150,26 @@ function historyPanel(course) {
   const visible = course.dogs.filter(dog => dates.some(day => enrolledOn(dog, day)) ||
     (dog.left && dog.left >= firstDate && dog.left <= weekEnd));
   const today = dateKey();
+  let showThresholdKey = false;
   const historyRow = dog => {
     const status = dog.left > today ? 'Leaves' : 'Left';
     const firstAfter = dog.left && dates.find(day => day >= dog.left);
     const formatter = dog.left.slice(0, 4) === weekEnd.slice(0, 4) ? shortDate : datedYear;
     return `<tr><th scope="row">${escape(dog.name)}<span class="history-handler">${escape(dog.handler)}</span>
-      ${dog.left ? `<span class="departure-label">${status} <time datetime="${dog.left}">${formatter.format(fromKey(dog.left))}</time></span>` : ''}</th>
+      ${dog.left ? `<span class="departure-label">${status} <time datetime="${dog.left}">${formatter.format(fromKey(dog.left))}</time></span>` :
+        pendingRemoval(course, dog, weekEnd) ? `<span class="removal-label">${icon('warning')} Review removal</span>` : ''}</th>
       ${dates.map(day => {
         const mark = course.marks[day]?.[dog.id];
         if (dog.left && day >= dog.left && !mark) {
           return `<td class="after-departure" aria-label="After leaving date">${day === firstAfter ? status : ''}</td>`;
         }
-        return `<td>${course.closed.includes(day) ? 'Closed' : registerMark(mark)}</td>`;
+        if (course.closed.includes(day)) return '<td>Closed</td>';
+        if (mark === '–' && streak(course, dog, day) === REMOVAL_THRESHOLD) {
+          showThresholdKey = true;
+          return `<td aria-label="Removal threshold reached: ${REMOVAL_THRESHOLD} consecutive no-message absences">
+            <span class="register-mark threshold-mark" data-mark="–">${icon('warning')} –</span></td>`;
+        }
+        return `<td>${registerMark(mark)}</td>`;
       }).join('')}
       <td aria-label="${standardLabel(dog)}">${dog.standard}</td></tr>`;
   };
@@ -175,6 +185,7 @@ function historyPanel(course) {
     ${visible.map(historyRow).join('') ||
       `<tr><td colspan="${dates.length + 2}">No dogs enrolled for these dates.</td></tr>`}</tbody></table></div>
     <p class="muted history-key">✓ Present · A Called in · – No message · P Present, fee covered
+    ${showThresholdKey ? `<span class="threshold-key">${icon('warning')} Removal threshold reached on this date.</span>` : ''}
     ${visible.some(dog => dog.left && dog.left <= weekEnd) ? '<span><span class="departure-swatch" aria-hidden="true"></span> Shaded cells are after the leaving date.</span>' : ''}</p></section>`;
 }
 function backupPanel() {

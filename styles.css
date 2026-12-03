@@ -114,6 +114,19 @@ h3 { font-size: 1.05rem; }
   color: var(--mark-ink);
 }
 .warning { color: #852d1b; font-weight: 700; }
+.removal-row { border-color: #bd8269; border-inline-start: 4px solid #a4472d; }
+.removal-label, .threshold-key { display: inline-flex; align-items: center; gap: 4px; color: #793521; }
+.removal-label {
+  margin-top: 3px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #f8e6de;
+  font-size: .875rem;
+  font-weight: 750;
+}
+.removal-label .button-icon, .threshold-key .button-icon { width: 1em; height: 1em; }
+.threshold-mark { display: inline-flex; align-items: center; gap: 3px; padding-inline: 4px; border: 1px solid #a4472d; }
+.history-key > .threshold-key { display: flex; }
 details { margin-top: 10px; }
 summary { display: flex; align-items: center; gap: 8px; cursor: pointer; width: fit-content; min-height: 36px; list-style: none; }
 summary::-webkit-details-marker { display: none; }

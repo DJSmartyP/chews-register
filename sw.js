@@ -1,5 +1,5 @@
 const prefix = 'chews-register:' + self.registration.scope + ':';
-const version = prefix + 'v7';
+const version = prefix + 'v8';
 const shell = [
   './index.html', './styles.css', './app.js', './model.mjs', './backup.mjs', './owner.mjs', './practice.mjs', './icons.mjs',
   './manifest.webmanifest', './assets/chews-lockup.webp', './assets/golden-retriever.png', './assets/border-collie.png',

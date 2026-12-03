@@ -6,6 +6,7 @@ export const MARKS = [
 ];
 export const STANDARDS = [['', 'None recorded'], ['B', 'Bronze'], ['S', 'Silver'], ['G', 'Gold']];
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const REMOVAL_THRESHOLD = 4;
 const STORE = 'chews-class-register-v1';
 
 export function dateKey(date = new Date()) {
@@ -37,6 +38,17 @@ export function streak(course, dog, date) {
     count++;
   }
   return count;
+}
+export function pendingRemoval(course, dog, date) {
+  if (dog.left || !enrolledOn(dog, date)) return false;
+  for (const day of Object.keys(course.marks).sort().reverse()) {
+    if (day > date || !enrolledOn(dog, day) || course.closed.includes(day)) continue;
+    const mark = course.marks[day][dog.id];
+    if (!mark) continue;
+    if (mark !== '–') return false;
+    if (streak(course, dog, day) >= REMOVAL_THRESHOLD) return true;
+  }
+  return false;
 }
 export function load(storage) {
   const saved = storage.getItem(STORE);
