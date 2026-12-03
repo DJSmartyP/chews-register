@@ -32,6 +32,7 @@ let courseId;
 let date = dateKey();
 let weekEnd;
 let historyReturnEnd;
+let closedCoursesExpanded = false;
 let readyOffline = false;
 let storageError = '';
 let owner = '';
@@ -98,18 +99,28 @@ function todayPanel() {
 }
 function coursesPanel() {
   const courses = [...state.courses].sort((a, b) => ((a.day + 6) % 7 - (b.day + 6) % 7) || a.time.localeCompare(b.time));
+  const open = courses.filter(course => !courseIsClosed(course));
+  const closed = courses.filter(courseIsClosed);
+  const practice = open.filter(isPracticeCourse);
+  const canLoadPractice = practiceAvailable(state);
+  const empty = closed.some(course => !isPracticeCourse(course))
+    ? '<article class="panel"><h2>No open courses</h2><p>Find paused courses under Closed courses.</p></article>'
+    : '<article class="panel"><h2>No courses yet</h2><p>Add your first weekly course to start taking attendance.</p></article>';
   return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', { section: 'courses', art: 'border-collie' })}
     <div class="toolbar">${button('Add a weekly course', 'add-course', 'class="primary"')}</div>
-    <div class="stack">${courseList(courses.filter(course => !isPracticeCourse(course)), false) ||
-      '<article class="panel"><h2>No courses yet</h2><p>Add your first weekly course to start taking attendance.</p></article>'}</div>
-    <section class="stack practice-section" aria-labelledby="practice-title">
+    <div class="stack">${courseList(open.filter(course => !isPracticeCourse(course)), false) || empty}</div>
+    ${practice.length || canLoadPractice ? `<section class="stack practice-section" aria-labelledby="practice-title">
       <h2 id="practice-title" tabindex="-1">Practice registers</h2>
-      ${courseList(courses.filter(isPracticeCourse), false)}
-      ${practiceAvailable(state) ? `<div class="panel practice-load">
+      ${courseList(practice, false)}
+      ${canLoadPractice ? `<div class="panel practice-load">
         <p>Try attendance and weekly reports with fictional classes.</p>
         ${button('Load six weeks of practice data', 'load-practice')}
       </div>` : ''}
-    </section>`;
+    </section>` : ''}
+    ${closed.length ? `<details class="closed-courses" id="closed-courses" ${closedCoursesExpanded ? 'open' : ''}>
+      <summary>${icon('disclosure')} Closed courses (${closed.length})</summary>
+      <div class="stack">${courseList(closed, false)}</div>
+    </details>` : ''}`;
 }
 function dogTitle(dog) {
   return `<h3>${escape(dog.name)}</h3><p class="muted">${escape(dog.handler)}</p>`;
@@ -314,6 +325,8 @@ function updateCloudPanel() {
   panel.querySelectorAll('button[type="submit"]').forEach(item => { item.disabled = cloud.working; });
 }
 function render() {
+  const closedCourses = content.querySelector('#closed-courses');
+  if (closedCourses) closedCoursesExpanded = closedCourses.open;
   navigation.hidden = Boolean(ownerError) || !owner;
   if (ownerError) {
     content.innerHTML = `<div class="stack">${hero('Register unavailable', ownerError)}</div>`;
