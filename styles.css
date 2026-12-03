@@ -80,7 +80,6 @@ h3 { font-size: 1.05rem; }
 .panel > p { margin-top: 8px; }
 .course-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .course-state { color: #793521; }
-.course-options { padding-top: 6px; }
 .closed-courses { margin-block: 14px 4px; padding-top: 6px; border-top: 1px solid #d6cdb9; }
 .closed-courses > summary { min-height: 44px; font-size: 1.15rem; font-weight: 700; }
 .closed-courses > .stack { margin-top: 4px; }

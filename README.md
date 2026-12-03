@@ -20,7 +20,7 @@ Bronze, Silver and Gold are shown on the session dates they apply to. Changing *
 
 To return a former learner to the course, open **Former learners → Edit details**, tick **Reinstate learner**, and save. Their earlier attendance and time away stay in Register history.
 
-**Close course** pauses the course from today. Find paused courses in **Closed courses** at the bottom of the Courses page, where staff can open the course to review its history or select **Reopen course**. For permanent removal, use **Course options → Delete course and all records** and confirm. The deletion is included in the next successful cloud upload.
+**Close course** pauses the course from today. Find paused courses in **Closed courses** at the bottom of the Courses page, where staff can open the course to review its history or select **Reopen course**. For permanent removal, select **Delete course and all records** at the top of the course page and confirm. The deletion is included in the next successful cloud upload.
 
 ## Back up the tablet
 

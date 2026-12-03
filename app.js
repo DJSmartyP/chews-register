@@ -146,14 +146,12 @@ function coursePanel(course) {
   return `${hero(course.name, `${closed ? 'Course closed · ' : ''}Every ${WEEKDAYS[course.day]} at ${course.time}`, { section: 'courses' })}
     <div class="toolbar"><div class="row-actions">${button('All courses', 'courses')}${button('Edit course', 'edit-course')}
     ${button('Register history', 'history')}${closed ? '' : button('Open next session', 'next-session')}
-    ${closed ? button('Reopen course', 'toggle-course', '', 'reopen') : button('Close course', 'toggle-course')}</div>
+    ${closed ? button('Reopen course', 'toggle-course', '', 'reopen') : button('Close course', 'toggle-course')}
+    ${button('Delete course and all records', 'delete-course', 'class="danger"')}</div>
     ${button('Add dog and handler', 'add-dog', 'class="primary"')}</div>
     <section class="stack"><h2>Dogs and handlers</h2>${active.map(dogCard).join('') ||
       '<p class="panel">Add a dog and handler to start taking attendance.</p>'}</section>
-    ${former.length ? `<details><summary>${icon('disclosure')} Former learners (${former.length})</summary><div class="stack">${former.map(dogCard).join('')}</div></details>` : ''}
-    <details class="course-options"><summary>${icon('disclosure')} Course options</summary>
-      ${button('Delete course and all records', 'delete-course', 'class="danger"')}
-    </details>`;
+    ${former.length ? `<details><summary>${icon('disclosure')} Former learners (${former.length})</summary><div class="stack">${former.map(dogCard).join('')}</div></details>` : ''}`;
 }
 function sessionPanel(course) {
   const closed = course.closed.includes(date);
