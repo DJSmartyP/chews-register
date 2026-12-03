@@ -10,6 +10,10 @@ From this directory, run `python -m http.server 8765` and open `http://localhost
 
 Add this directory's contents to a dedicated repository. In **Settings → Pages**, publish the root of the default branch. The Pages repository contains the app files only. Open the HTTPS URL in Android Chrome, wait for **Ready offline**, then choose **Install app** from Chrome's menu. After any release, increment the cache version in `sw.js`. Close all views of the app and reopen it to activate a waiting update.
 
+## Try the register with fictional records
+
+In **Courses → Practice registers**, select **Load six weeks of practice data**. The app adds two fictional classes on this device, including former learners and learners flagged for four no-message absences. Real classes are kept in their own list. Loading the examples again preserves existing classes and their marks.
+
 ## Back up the tablet
 
 The working register and its owner name save in the tablet's browser storage. Set the owner name once when prompted, including when upgrading an existing register. Use the same name when setting up a replacement device. Name matching ignores capitalisation and extra spaces.

@@ -2,6 +2,7 @@ import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearest
   enrolledOn, streak, load, save, validate } from './model.mjs';
 import { createBackup, restoreBackup } from './backup.mjs';
 import { backupFilename, loadOwner, setOwner } from './owner.mjs';
+import { addPracticeCourses, isPracticeCourse, practiceAvailable } from './practice.mjs';
 
 const content = document.querySelector('#content');
 const status = document.querySelector('#status');
@@ -18,6 +19,7 @@ const lookup = () => state.courses.find(item => item.id === courseId);
 const showDate = date => longDate.format(fromKey(date));
 let state;
 let screen = 'today';
+let sessionSection = 'courses';
 let courseId;
 let date = dateKey();
 let weekEnd;
@@ -47,37 +49,52 @@ function persist(change, message) {
   state = next;
   status.textContent = message;
 }
-function hero(title, sub, art = '') {
-  return `<section class="hero${art ? ' hero-with-art' : ''}"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
+function hero(title, sub, { section = 'today', art } = {}) {
+  return `<section class="hero hero-${section}${art ? ' hero-with-art' : ''}"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
     ${art ? `<img src="./assets/${art}.png" alt="" width="600" height="600">` : ''}</section>`;
 }
 function courseList(courses, byDay) {
   return courses.map(course => `<article class="panel course-row">
     <div><h2>${escape(course.name)}</h2><p class="muted">${byDay ? '' : WEEKDAYS[course.day] + ' · '}${course.time}</p></div>
     ${button(byDay ? 'Take register' : 'Open course', byDay ? 'session' : 'course',
-       `class="primary" data-course="${course.id}"`)}
+       `${isPracticeCourse(course) ? '' : 'class="primary" '}data-course="${course.id}"`)}
     </article>`).join('');
 }
 function todayPanel() {
   const courses = state.courses.filter(course => sessionOn(course, date)).sort((a, b) => a.time.localeCompare(b.time));
+  const classes = courses.filter(course => !isPracticeCourse(course));
+  const practice = courses.filter(isPracticeCourse);
   const otherDay = date !== dateKey();
-  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), 'golden-retriever')}
+  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), { art: 'golden-retriever' })}
     <div class="toolbar"><div class="row-actions">${button('Previous day', 'day-back')}${button('Next day', 'day-next')}
     ${otherDay ? button('Back to today', 'today') : ''}</div>
     <label>Choose a date <input type="date" id="day-picker" value="${date}"></label></div>
-    <div class="stack">${courseList(courses, true) || '<article class="panel"><h2>No classes scheduled</h2><p>Choose another date or add a weekly class in Courses.</p></article>'}</div>`;
+    <div class="stack">${courseList(classes, true) || '<article class="panel"><h2>No classes scheduled</h2><p>Choose another date or add a weekly class in Courses.</p></article>'}</div>
+    ${practice.length ? `<section class="stack practice-section"><h2>Practice registers</h2>${courseList(practice, true)}</section>` : ''}`;
 }
 function coursesPanel() {
   const courses = [...state.courses].sort((a, b) => ((a.day + 6) % 7 - (b.day + 6) % 7) || a.time.localeCompare(b.time));
-  return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', 'border-collie')}
+  return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', { section: 'courses', art: 'border-collie' })}
     <div class="toolbar">${button('Add a weekly course', 'add-course', 'class="primary"')}</div>
-    <div class="stack">${courseList(courses, false) || '<article class="panel"><h2>No courses yet</h2><p>Add your first weekly course to start taking attendance.</p></article>'}</div>`;
+    <div class="stack">${courseList(courses.filter(course => !isPracticeCourse(course)), false) ||
+      '<article class="panel"><h2>No courses yet</h2><p>Add your first weekly course to start taking attendance.</p></article>'}</div>
+    <section class="stack practice-section" aria-labelledby="practice-title">
+      <h2 id="practice-title" tabindex="-1">Practice registers</h2>
+      ${courseList(courses.filter(isPracticeCourse), false)}
+      ${practiceAvailable(state) ? `<div class="panel practice-load">
+        <p>Try attendance and weekly reports with fictional classes.</p>
+        ${button('Load six weeks of practice data', 'load-practice')}
+      </div>` : ''}
+    </section>`;
 }
 function dogTitle(dog) {
   return `<h3>${escape(dog.name)}</h3><p class="muted">${escape(dog.handler)}</p>`;
 }
 function standardLabel(dog) {
   return STANDARDS.find(([code]) => code === dog.standard)[1];
+}
+function registerMark(mark) {
+  return mark ? `<span class="register-mark" data-mark="${mark}">${mark}</span>` : '';
 }
 function coursePanel(course) {
   const dogCard = dog => `<article class="panel course-row"><div>${dogTitle(dog)}
@@ -88,7 +105,7 @@ function coursePanel(course) {
     ${dog.left ? '' : button('Remove from course', 'remove-dog', `class="danger" data-dog="${dog.id}"`)}</div></article>`;
   const active = course.dogs.filter(dog => !dog.left);
   const former = course.dogs.filter(dog => dog.left);
-  return `${hero(course.name, `Every ${WEEKDAYS[course.day]} at ${course.time}`)}
+  return `${hero(course.name, `Every ${WEEKDAYS[course.day]} at ${course.time}`, { section: 'courses' })}
     <div class="toolbar"><div class="row-actions">${button('All courses', 'courses')}${button('Edit course', 'edit-course')}
     ${button('Weekly register', 'history')}${button('Open next session', 'next-session')}</div>
     ${button('Add dog and handler', 'add-dog', 'class="primary"')}</div>
@@ -108,7 +125,7 @@ function sessionPanel(course) {
     <div class="marks" role="group" aria-label="Attendance for ${escape(dog.name)}">
     ${MARKS.map(([mark, label]) => button(`<span>${mark}</span><small>${label}</small>`, 'mark',
       `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${entries[dog.id] === mark}"`)).join('')}</div></article>`;
-  return `${hero(course.name, `${showDate(date)} · ${course.time}`)}
+  return `${hero(course.name, `${showDate(date)} · ${course.time}`, { section: sessionSection })}
     <div class="toolbar"><div class="row-actions">${button('Weekly register', 'history')}${button('Course details', 'course')}
     ${shift(date, -7) >= course.start ? button('Previous session', 'session-back') : ''}
     ${button('Next session', 'session-next')}</div>
@@ -120,22 +137,23 @@ function sessionPanel(course) {
 function historyPanel(course) {
   const dates = Array.from({ length: 8 }, (_, index) => shift(weekEnd, (index - 7) * 7)).filter(day => day >= course.start);
   const visible = course.dogs.filter(dog => dates.some(day => enrolledOn(dog, day)));
-  return `${hero('Weekly register', course.name)}
+  return `${hero('Weekly register', course.name, { section: 'courses' })}
     <div class="toolbar"><div class="row-actions">${button('Course details', 'course')}
     ${shift(weekEnd, -56) >= course.start ? button('Earlier weeks', 'history-back') : ''}
     ${button('Later weeks', 'history-next')}</div></div>
-    <section class="stack"><div class="panel table-scroll" tabindex="0" aria-label="Weekly register">
+    <section class="stack"><p id="weekly-help" class="muted">Select a date to open its register. Scroll across for more weeks.</p>
+    <div class="panel table-scroll" tabindex="0" aria-label="Weekly register" aria-describedby="weekly-help">
     <table><thead><tr><th scope="col">Dog and handler</th>${dates.map(day => `<th scope="col">${button(
       shortDate.format(fromKey(day)), 'history-date', `data-date="${day}" aria-label="${showDate(day)}"`)}</th>`).join('')}
     <th scope="col">Current Standard</th></tr></thead><tbody>
     ${visible.map(dog => `<tr><th scope="row">${escape(dog.name)}<br><span class="muted">${escape(dog.handler)}</span></th>
-      ${dates.map(day => `<td>${course.closed.includes(day) ? 'Closed' : course.marks[day]?.[dog.id] || ''}</td>`).join('')}
+      ${dates.map(day => `<td>${course.closed.includes(day) ? 'Closed' : registerMark(course.marks[day]?.[dog.id])}</td>`).join('')}
       <td aria-label="${standardLabel(dog)}">${dog.standard}</td></tr>`).join('') ||
       `<tr><td colspan="${dates.length + 2}">No dogs enrolled for these dates.</td></tr>`}</tbody></table></div>
     <p class="muted">✓ Present · A Called in · – No message · P Present, fee covered</p></section>`;
 }
 function backupPanel() {
-  return `${hero('Backups', `Register owner · ${owner}`)}
+  return `${hero('Backups', `Register owner · ${owner}`, { section: 'backup' })}
     <div class="stack">
       <article class="panel"><h2>Save a backup</h2>
         <p>Save an encrypted file to this device. This works offline.</p>
@@ -164,7 +182,7 @@ function render() {
     return;
   }
   if (!owner) {
-    content.innerHTML = `<div class="stack">${hero('Set up your register', 'Enter the name you want to use for your backups.', 'golden-retriever')}
+    content.innerHTML = `<div class="stack">${hero('Set up your register', 'Enter the name you want to use for your backups.', { art: 'golden-retriever' })}
       <article class="panel">
         <p>Use the same name if you set up the register on a replacement tablet.</p>
         <form data-form="owner">
@@ -175,7 +193,7 @@ function render() {
     return;
   }
   const course = lookupSafe();
-  const nav = ['course', 'session', 'history'].includes(screen) ? 'courses' : screen;
+  const nav = screen === 'session' ? sessionSection : ['course', 'history'].includes(screen) ? 'courses' : screen;
   document.querySelectorAll('.nav button').forEach(item => {
     if (item.dataset.action === nav) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
@@ -258,16 +276,21 @@ document.addEventListener('click', event => {
     switch (action) {
       case 'today': screen = 'today'; date = dateKey(); break;
       case 'courses': screen = 'courses'; break;
+      case 'load-practice':
+        persist(addPracticeCourses, 'Six weeks of practice data saved on this device.');
+        render();
+        content.querySelector('#practice-title').focus();
+        return;
       case 'backup': screen = 'backup'; break;
       case 'course': screen = 'course'; break;
-      case 'session': screen = 'session'; break;
+      case 'session': sessionSection = 'today'; screen = 'session'; break;
       case 'day-back': date = shift(date, -1); break;
       case 'day-next': date = shift(date, 1); break;
       case 'session-back': date = shift(date, -7); break;
       case 'session-next': date = shift(date, 7); break;
-      case 'next-session': date = nearestSession(course, dateKey()); screen = 'session'; break;
+      case 'next-session': date = nearestSession(course, dateKey()); sessionSection = 'courses'; screen = 'session'; break;
       case 'history': weekEnd = screen === 'session' ? date : nearestSession(course, dateKey()); screen = 'history'; break;
-      case 'history-date': date = selectedDate; screen = 'session'; break;
+      case 'history-date': date = selectedDate; sessionSection = 'courses'; screen = 'session'; break;
       case 'history-back': weekEnd = shift(weekEnd, -56); break;
       case 'history-next': weekEnd = shift(weekEnd, 56); break;
       case 'add-course': editCourse(); return;
