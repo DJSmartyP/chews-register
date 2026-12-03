@@ -1,9 +1,10 @@
 import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearestSession,
-  enrolledOn, streak, pendingRemoval, REMOVAL_THRESHOLD, load, save, validate } from './model.mjs';
+  enrolledOn, absencePeriod, enrollmentStart, reinstate, streak, pendingRemoval, REMOVAL_THRESHOLD, load, save, validate } from './model.mjs';
 import { createBackup, restoreBackup } from './backup.mjs';
 import { backupFilename, loadOwner, setOwner } from './owner.mjs';
 import { addPracticeCourses, isPracticeCourse, practiceAvailable } from './practice.mjs';
 import { actionIcons, attendanceIcons, icon } from './icons.mjs';
+import { CloudBackup } from './cloud-backup.mjs';
 
 const content = document.querySelector('#content');
 const status = document.querySelector('#status');
@@ -34,6 +35,18 @@ let readyOffline = false;
 let storageError = '';
 let owner = '';
 let ownerError = '';
+const cloud = new CloudBackup({
+  read: ({ recovering = false } = {}) => ({
+    owner: loadOwner(localStorage),
+    state: recovering && storageError ? null : load(localStorage)
+  }),
+  apply: data => {
+    save(localStorage, data.state);
+    setOwner(localStorage, data.owner);
+    refreshState();
+  },
+  notify: updateCloudPanel
+});
 
 function refreshState() {
   try {
@@ -55,6 +68,7 @@ function persist(change, message) {
   save(localStorage, validate(next));
   state = next;
   status.textContent = message;
+  cloud.queue();
 }
 function hero(title, sub, { section = 'today', art } = {}) {
   return `<section class="hero hero-${section}${art ? ' hero-with-art' : ''}"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
@@ -147,21 +161,28 @@ function sessionPanel(course) {
 function historyPanel(course) {
   const dates = Array.from({ length: 8 }, (_, index) => shift(weekEnd, (index - 7) * 7)).filter(day => day >= course.start);
   const firstDate = dates[0];
+  const inRange = day => day && day >= firstDate && day <= weekEnd;
   const visible = course.dogs.filter(dog => dates.some(day => enrolledOn(dog, day)) ||
-    (dog.left && dog.left >= firstDate && dog.left <= weekEnd));
+    inRange(dog.left) || dog.breaks?.some(period => inRange(period.left)));
   const today = dateKey();
   let showThresholdKey = false;
+  let showDepartureKey = false;
   const historyRow = dog => {
     const status = dog.left > today ? 'Leaves' : 'Left';
-    const firstAfter = dog.left && dates.find(day => day >= dog.left);
-    const formatter = dog.left.slice(0, 4) === weekEnd.slice(0, 4) ? shortDate : datedYear;
+    const lastReturn = dog.breaks?.at(-1)?.rejoined;
+    const recordDate = dog.left || (inRange(lastReturn) ? lastReturn : '');
+    const formatter = recordDate.slice(0, 4) === weekEnd.slice(0, 4) ? shortDate : datedYear;
+    const review = pendingRemoval(course, dog, weekEnd);
     return `<tr><th scope="row">${escape(dog.name)}<span class="history-handler">${escape(dog.handler)}</span>
-      ${dog.left ? `<span class="departure-label">${status} <time datetime="${dog.left}">${formatter.format(fromKey(dog.left))}</time></span>` :
-        pendingRemoval(course, dog, weekEnd) ? `<span class="removal-label">${icon('warning')} Review removal</span>` : ''}</th>
-      ${dates.map(day => {
+      ${recordDate ? `<span class="departure-label">${dog.left ? status : 'Rejoined'} <time datetime="${recordDate}">${formatter.format(fromKey(recordDate))}</time></span>` : ''}
+      ${review ? `<span class="removal-label">${icon('warning')} Review removal</span>` : ''}</th>
+      ${dates.map((day, index) => {
         const mark = course.marks[day]?.[dog.id];
-        if (dog.left && day >= dog.left && !mark) {
-          return `<td class="after-departure" aria-label="After leaving date">${day === firstAfter ? status : ''}</td>`;
+        const period = absencePeriod(dog, day);
+        if (period && !mark) {
+          showDepartureKey = true;
+          const first = !index || dates[index - 1] < period.left;
+          return `<td class="after-departure" aria-label="Not enrolled on this date">${first ? (period.rejoined ? 'Away' : status) : ''}</td>`;
         }
         if (course.closed.includes(day)) return '<td>Closed</td>';
         if (mark === '–' && streak(course, dog, day) === REMOVAL_THRESHOLD) {
@@ -186,11 +207,12 @@ function historyPanel(course) {
       `<tr><td colspan="${dates.length + 2}">No dogs enrolled for these dates.</td></tr>`}</tbody></table></div>
     <p class="muted history-key">✓ Present · A Called in · – No message · P Present, fee covered
     ${showThresholdKey ? `<span class="threshold-key">${icon('warning')} Removal threshold reached on this date.</span>` : ''}
-    ${visible.some(dog => dog.left && dog.left <= weekEnd) ? '<span><span class="departure-swatch" aria-hidden="true"></span> Shaded cells are after the leaving date.</span>' : ''}</p></section>`;
+    ${showDepartureKey ? '<span><span class="departure-swatch" aria-hidden="true"></span> Shaded cells are weeks away from the course.</span>' : ''}</p></section>`;
 }
 function backupPanel() {
   return `${hero('Backups', `Register owner · ${owner}`, { section: 'backup' })}
     <div class="stack">
+      <div id="cloud-panel"></div>
       <article class="panel"><h2>Save a backup</h2>
         <p>Save an encrypted file to this device. This works offline.</p>
         <form data-form="export"><label>Backup password <input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
@@ -218,6 +240,52 @@ function backupPanel() {
         <div class="row-actions">${submitButton('Restore backup', 'upload')}</div></form></article>
     </div>`;
 }
+function cloudPanelMode() {
+  return cloud.profile?.offer ? 'restore' : cloud.profile ? 'connected' : 'setup';
+}
+function cloudForm(kind, title, symbol, fields = '') {
+  return `<form data-form="cloud-${kind}">${fields}<div class="row-actions">${submitButton(title, symbol)}</div></form>`;
+}
+function cloudPanelBody(mode) {
+  if (mode === 'setup') {
+    const nameField = owner ? '' : '<label>Your name <input name="name" maxlength="50" autocomplete="name" required></label>';
+    return `<p>Sign in to upload encrypted backups automatically when the app is online.</p>
+      ${cloudForm('signin', 'Sign in', 'folder', `
+        <label>Email address <input type="email" name="email" autocomplete="email" required></label>
+        <label>Password <input type="password" name="password" autocomplete="current-password" required></label>`)}
+      <details><summary>${icon('disclosure')} Create a backup account</summary>
+        ${cloudForm('signup', 'Create account', 'personAdd', `${nameField}
+          <label>Email address <input type="email" name="email" autocomplete="email" required></label>
+          <label>Password <input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+          <p class="muted">Use at least 12 characters. Keep this password to restore backups.</p>`)}
+      </details>`;
+  }
+  const account = escape(cloud.profile.account.email);
+  return `<p>Signed in as <strong>${account}</strong></p><p id="cloud-last"></p>
+    ${mode === 'restore' ? `<p>Restore the saved register before uploading from this device.</p>
+      ${cloudForm('restore', 'Restore latest backup', 'download')}` :
+    `${cloudForm('upload', 'Upload backup to cloud now', 'upload')}
+      ${cloud.profile.latest ? cloudForm('restore', 'Restore latest backup', 'download') : ''}`}
+    ${cloudForm('signout', 'Sign out of cloud backup', 'close')}`;
+}
+function updateCloudPanel() {
+  const panel = content.querySelector('#cloud-panel');
+  if (!panel) return;
+  const mode = cloudPanelMode();
+  const view = mode + (cloud.profile?.latest ? '-saved' : '');
+  if (panel.dataset.mode !== view) {
+    panel.dataset.mode = view;
+    panel.innerHTML = `<article class="panel"><h2>Cloud backup</h2>${cloudPanelBody(mode)}
+      <p class="muted" id="cloud-result" role="status"></p></article>`;
+  }
+  const last = panel.querySelector('#cloud-last');
+  const latest = cloud.profile?.offer || cloud.profile?.latest;
+  if (last) last.textContent = latest ? 'Last successful backup · ' + new Date(latest.savedAt).toLocaleString('en-GB') :
+    'No successful cloud backup yet.';
+  panel.querySelector('#cloud-result').textContent = cloud.working ? 'Working on cloud backup…' :
+    cloud.pending ? ['Backup pending.', cloud.message === 'Cloud backup saved.' ? '' : cloud.message].filter(Boolean).join(' ') : cloud.message;
+  panel.querySelectorAll('button[type="submit"]').forEach(item => { item.disabled = cloud.working; });
+}
 function render() {
   navigation.hidden = Boolean(ownerError) || !owner;
   if (ownerError) {
@@ -225,6 +293,12 @@ function render() {
     return;
   }
   if (!owner) {
+    if (screen === 'backup') {
+      content.innerHTML = `<div class="stack">${hero('Set up cloud backup', 'Sign in to restore a saved register.', { section: 'backup' })}
+        ${button('Start or continue offline', 'today')}<div id="cloud-panel"></div></div>`;
+      updateCloudPanel();
+      return;
+    }
     content.innerHTML = `<div class="stack">${hero('Set up your register', 'Enter the name you want to use for your backups.', { art: 'golden-retriever' })}
       <article class="panel">
         <p>Use the same name if you set up the register on a replacement tablet.</p>
@@ -232,6 +306,7 @@ function render() {
           <label>Your name <input name="owner" required maxlength="50" autocomplete="name"></label>
           <div class="row-actions">${submitButton('Continue', 'check', 'class="primary"')}</div>
         </form>
+        <div class="toolbar">${button('Set up or restore cloud backup', 'backup')}</div>
       </article></div>`;
     return;
   }
@@ -241,7 +316,10 @@ function render() {
     if (item.dataset.action === nav) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
-  if (screen === 'backup') content.innerHTML = backupPanel();
+  if (screen === 'backup') {
+    content.innerHTML = backupPanel();
+    updateCloudPanel();
+  }
   else if (storageError) content.innerHTML = `${hero('Register unavailable', storageError)}<div class="toolbar">${button('Open backups', 'backup')}</div>`;
   else if (screen === 'today') content.innerHTML = todayPanel();
   else if (screen === 'course' && course) content.innerHTML = coursePanel(course);
@@ -271,14 +349,16 @@ function editCourse(course) {
     <input type="hidden" name="id" value="${course?.id || ''}">`);
 }
 function editDog(course, dog) {
-  const hasMarks = dog && Object.values(course.marks).some(entries => entries[dog.id]);
+  const fixedJoin = dog && (dog.left || dog.breaks?.length || Object.values(course.marks).some(entries => entries[dog.id]));
   openEditor(dog ? 'Edit dog and handler' : 'Add dog and handler', 'dog', `
     <label>Dog name <input name="name" required maxlength="80" value="${escape(dog?.name || '')}"></label>
     <label>Handler name <input name="handler" required maxlength="80" value="${escape(dog?.handler || '')}"></label>
-    <label>Joined course <input name="joined" type="date" required ${hasMarks ? 'disabled' : ''} value="${dog?.joined || dateKey()}"></label>
+    <label>Joined course <input name="joined" type="date" required ${fixedJoin ? 'disabled' : ''} value="${dog?.joined || dateKey()}"></label>
     <label>Current Standard <select name="standard">${STANDARDS.map(([code, label]) =>
       `<option value="${code}" ${dog?.standard === code ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
     <label>Dog notes <textarea name="notes" maxlength="2000" rows="3">${escape(dog?.notes || '')}</textarea></label>
+    ${dog?.left ? `<label class="checkbox-field"><input type="checkbox" name="reinstate"> Reinstate learner</label>
+      <p class="muted">They return from today. Past attendance and weeks away stay in the register history.</p>` : ''}
     <input type="hidden" name="id" value="${dog?.id || ''}">`);
 }
 function viewedCourse(next) {
@@ -303,7 +383,7 @@ function removeDog(id, fromDate) {
   const course = lookup();
   const dog = course.dogs.find(item => item.id === id);
   const lastMarked = Object.keys(course.marks).sort().findLast(day => course.marks[day][id]);
-  const effective = [fromDate, shift(dog.joined, 1), lastMarked ? shift(lastMarked, 1) : ''].sort().at(-1);
+  const effective = [fromDate, shift(enrollmentStart(dog, dateKey()), 1), lastMarked ? shift(lastMarked, 1) : ''].sort().at(-1);
   if (window.confirm(`Remove ${dog.name} from sessions from ${showDate(effective)}? Their previous marks will stay in the register.`)) {
     persist(next => { viewedCourse(next).dogs.find(item => item.id === id).left = effective; }, 'Course list updated.');
   }
@@ -399,7 +479,10 @@ document.addEventListener('submit', async event => {
   submit.disabled = true;
   status.textContent = '';
   try {
-    if (kind === 'owner') {
+    if (kind.startsWith('cloud-')) {
+      await submitCloud(kind.slice(6), data);
+      return;
+    } else if (kind === 'owner') {
       owner = setOwner(localStorage, value('owner'));
       screen = 'today';
     } else if (kind === 'course') {
@@ -419,6 +502,7 @@ document.addEventListener('submit', async event => {
         const dog = id ? course.dogs.find(item => item.id === id) : { id: crypto.randomUUID(), left: '' };
         Object.assign(dog, { name: value('name'), handler: value('handler'), notes: value('notes'), standard: value('standard') });
         if (data.has('joined')) dog.joined = value('joined');
+        if (data.has('reinstate')) reinstate(dog);
         if (!id) course.dogs.push(dog);
       }, 'Dog and handler details saved.');
     } else if (kind === 'export') {
@@ -448,6 +532,7 @@ document.addEventListener('submit', async event => {
       if (!window.confirm(message)) return;
       save(localStorage, restored.state);
       refreshState();
+      cloud.queue();
       status.textContent = 'Backup restored to this tablet.';
       form.reset();
     }
@@ -461,20 +546,66 @@ document.addEventListener('submit', async event => {
     submit.disabled = false;
   }
 });
+async function submitCloud(kind, data) {
+  if (kind === 'upload') {
+    await cloud.upload(true);
+    return;
+  }
+  if (cloud.working) return;
+  if (kind === 'restore' && state?.courses.length &&
+      !window.confirm('Replace the register on this device with the latest cloud backup?')) return;
+  cloud.working = true;
+  cloud.message = '';
+  updateCloudPanel();
+  try {
+    if (!navigator.onLine && kind !== 'signout') throw new Error('Connect to the internet to use cloud backup.');
+    const email = data.get('email')?.trim();
+    const password = data.get('password');
+    if (kind === 'signin') {
+      await cloud.connect(email, password);
+    } else if (kind === 'signup') {
+      const name = owner || data.get('name')?.trim();
+      await cloud.create(email, password, name, () => {
+        owner = setOwner(localStorage, name);
+        render();
+      });
+    } else if (kind === 'restore') {
+      await cloud.restore();
+      render();
+    } else if (kind === 'signout') {
+      await cloud.disconnect();
+    }
+  } catch (error) {
+    cloud.message = error.message;
+  } finally {
+    cloud.working = false;
+    updateCloudPanel();
+  }
+}
 function updateOffline() {
   offline.textContent = readyOffline ? (navigator.onLine ? 'Ready offline' : 'Offline mode') : 'Preparing offline';
 }
 window.addEventListener('online', updateOffline);
 window.addEventListener('offline', updateOffline);
+window.addEventListener('online', () => cloud.queue(2500, false));
+window.addEventListener('focus', () => cloud.queue(2500, false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cloud.queue(2500, false); });
 window.addEventListener('storage', () => {
   refreshState();
   render();
+  cloud.queue();
 });
 navigation.querySelectorAll('button').forEach(control => {
   control.innerHTML = buttonLabel(escape(control.textContent), actionIcons[control.dataset.action]);
 });
 refreshState();
 render();
+void cloud.init().then(() => {
+  if (!owner && cloud.profile?.offer) {
+    screen = 'backup';
+    render();
+  }
+});
 updateOffline();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {

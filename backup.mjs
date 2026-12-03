@@ -15,7 +15,7 @@ function encode(bytes) {
 function decode(value) {
   return Uint8Array.from(atob(value), letter => letter.charCodeAt(0));
 }
-async function deriveKey(password, salt) {
+export async function deriveKey(password, salt) {
   const material = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITERATIONS },
     material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);

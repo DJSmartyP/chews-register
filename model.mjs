@@ -28,11 +28,24 @@ export function nearestSession(course, date) {
   return shift(start, (course.day - fromKey(start).getDay() + 7) % 7);
 }
 export function enrolledOn(dog, date) {
-  return dog.joined <= date && (!dog.left || dog.left > date);
+  return dog.joined <= date && !absencePeriod(dog, date);
+}
+export function absencePeriod(dog, date) {
+  if (dog.left && dog.left <= date) return { left: dog.left, rejoined: '' };
+  return dog.breaks?.find(period => period.left <= date && date < period.rejoined);
+}
+export function enrollmentStart(dog, date) {
+  return dog.breaks?.findLast(period => period.rejoined <= date)?.rejoined || dog.joined;
+}
+export function reinstate(dog, date = dateKey()) {
+  if (!dog.left) return;
+  if (dog.left < date) (dog.breaks ||= []).push({ left: dog.left, rejoined: date });
+  dog.left = '';
 }
 export function streak(course, dog, date) {
   let count = 0;
-  for (let current = date; current >= course.start && enrolledOn(dog, current); current = shift(current, -7)) {
+  const start = enrollmentStart(dog, date);
+  for (let current = date; current >= course.start && current >= start && enrolledOn(dog, current); current = shift(current, -7)) {
     if (course.closed.includes(current)) continue;
     if (course.marks[current]?.[dog.id] !== '–') break;
     count++;
@@ -41,8 +54,10 @@ export function streak(course, dog, date) {
 }
 export function pendingRemoval(course, dog, date) {
   if (dog.left || !enrolledOn(dog, date)) return false;
+  const start = enrollmentStart(dog, date);
   for (const day of Object.keys(course.marks).sort().reverse()) {
-    if (day > date || !enrolledOn(dog, day) || course.closed.includes(day)) continue;
+    if (day < start) break;
+    if (day > date || course.closed.includes(day)) continue;
     const mark = course.marks[day][dog.id];
     if (!mark) continue;
     if (mark !== '–') return false;
@@ -70,6 +85,16 @@ function validText(value, max, required = false) {
 function record(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+function validEnrollment(dog) {
+  if (!validDate(dog.joined) || (dog.breaks !== undefined && !Array.isArray(dog.breaks))) return false;
+  let start = dog.joined;
+  for (const period of dog.breaks || []) {
+    if (!record(period) || !validDate(period.left) || !validDate(period.rejoined) ||
+        period.left <= start || period.rejoined <= period.left) return false;
+    start = period.rejoined;
+  }
+  return dog.left === '' || (validDate(dog.left) && dog.left > start);
+}
 export function validate(state) {
   const invalid = () => { throw new Error('This file does not contain a valid CHeWs register.'); };
   if (!record(state) || state.version !== 1 || !Array.isArray(state.courses)) invalid();
@@ -84,7 +109,7 @@ export function validate(state) {
     for (const dog of course.dogs) {
       if (!record(dog) || !validId(dog.id) || dogs.has(dog.id) ||
           !validText(dog.name, 80, true) || !validText(dog.handler, 80, true) || !validText(dog.notes, 2000) ||
-          !validDate(dog.joined) || (dog.left !== '' && (!validDate(dog.left) || dog.left <= dog.joined)) ||
+          !validEnrollment(dog) ||
           !STANDARDS.some(([key]) => key === dog.standard)) invalid();
       dogs.add(dog.id);
     }

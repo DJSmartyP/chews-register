@@ -1,7 +1,8 @@
 const prefix = 'chews-register:' + self.registration.scope + ':';
-const version = prefix + 'v8';
+const version = prefix + 'v9';
 const shell = [
   './index.html', './styles.css', './app.js', './model.mjs', './backup.mjs', './owner.mjs', './practice.mjs', './icons.mjs',
+  './firebase-config.mjs', './cloud-api.mjs', './cloud-backup.mjs',
   './manifest.webmanifest', './assets/chews-lockup.webp', './assets/golden-retriever.png', './assets/border-collie.png',
   './assets/icon-192.png', './assets/icon-512.png'
 ];

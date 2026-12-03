@@ -162,6 +162,8 @@ dialog { width: min(94%, 530px); max-height: 90vh; border: 1px solid var(--line)
 dialog::backdrop { background: #0c3f3180; }
 form { display: grid; gap: 12px; margin-top: 12px; }
 label { display: grid; gap: 5px; font-weight: 650; }
+.checkbox-field { grid-template-columns: auto 1fr; align-items: center; gap: 10px; min-height: 46px; cursor: pointer; }
+.checkbox-field input { min-height: 0; width: 20px; height: 20px; margin: 0; accent-color: var(--green); }
 input, textarea, select { min-width: 0; max-width: 100%; border: 1px solid #9cafaa; border-radius: 8px; padding: 8px; background: white; color: var(--ink); }
 .file-field { display: grid; gap: 5px; }
 .file-picker { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
