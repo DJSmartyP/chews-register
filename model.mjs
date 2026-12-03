@@ -1,8 +1,8 @@
 export const MARKS = [
   ['✓', 'Present'],
-  ['A', 'Absent · Called in'],
-  ['–', 'Absent · No message'],
-  ['P', 'Present · Fee covered']
+  ['A', 'Absent (Called In)'],
+  ['–', 'Absent (No Call)'],
+  ['P', 'Club Assisted Attendance']
 ];
 export const STANDARDS = [['', 'None recorded'], ['B', 'Bronze'], ['S', 'Silver'], ['G', 'Gold']];
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

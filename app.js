@@ -3,7 +3,7 @@ import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearest
 import { createBackup, restoreBackup } from './backup.mjs';
 import { backupFilename, loadOwner, setOwner } from './owner.mjs';
 import { addPracticeCourses, isPracticeCourse, practiceAvailable } from './practice.mjs';
-import { actionIcons, attendanceIcons, icon } from './icons.mjs';
+import { actionIcons, icon } from './icons.mjs';
 import { CloudBackup } from './cloud-backup.mjs';
 
 const content = document.querySelector('#content');
@@ -141,13 +141,12 @@ function sessionPanel(course) {
   const marked = dogs.filter(dog => entries[dog.id]).length;
   const review = new Set(dogs.filter(dog => pendingRemoval(course, dog, date)).map(dog => dog.id));
   const attendance = dog => `<article class="panel dog-row${review.has(dog.id) ? ' removal-row' : ''}"><div>${dogTitle(dog)}
-    ${dog.notes ? `<p><strong>Dog notes</strong> · ${escape(dog.notes)}</p>` : ''}
+    ${dog.notes.trim() ? button('Notes', 'notes', `class="notes-button" data-dog="${dog.id}"`) : ''}
     ${review.has(dog.id) ? `<p class="removal-label">${icon('warning')} Review removal</p>
       <p class="muted">${REMOVAL_THRESHOLD} consecutive absences without a message.</p>
       ${button('Remove from future sessions', 'remove-after', `class="danger" data-dog="${dog.id}"`)}` : ''}</div>
     <div class="marks" role="group" aria-label="Attendance for ${escape(dog.name)}">
-    ${MARKS.map(([mark, label]) => button(`<span class="mark-symbol">${icon(attendanceIcons[mark])}
-      ${mark === '✓' ? '' : `<span class="mark-code" aria-hidden="true">${mark}</span>`}</span><span class="mark-name">${label}</span>`, 'mark',
+    ${MARKS.map(([mark, label]) => button(label, 'mark',
       `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${entries[dog.id] === mark}"`, null)).join('')}</div></article>`;
   return `${hero(course.name, `${showDate(date)} · ${course.time}`, { section: sessionSection })}
     <div class="toolbar"><div class="row-actions">${button('Register history', 'history')}${button('Course details', 'course')}
@@ -205,7 +204,7 @@ function historyPanel(course) {
     <th scope="col">Current Standard</th></tr></thead><tbody>
     ${visible.map(historyRow).join('') ||
       `<tr><td colspan="${dates.length + 2}">No dogs enrolled for these dates.</td></tr>`}</tbody></table></div>
-    <p class="muted history-key">✓ Present · A Called in · – No message · P Present, fee covered
+    <p class="muted history-key">${MARKS.map(([mark, label]) => mark + ' ' + label).join(' · ')}
     ${showThresholdKey ? `<span class="threshold-key">${icon('warning')} Removal threshold reached on this date.</span>` : ''}
     ${showDepartureKey ? '<span><span class="departure-swatch" aria-hidden="true"></span> Shaded cells are weeks away from the course.</span>' : ''}</p></section>`;
 }
@@ -336,6 +335,13 @@ function openEditor(title, kind, fields) {
     <p class="warning" id="editor-error" role="alert"></p>`;
   dialog.showModal();
 }
+function openNotes(dog) {
+  if (!dog?.notes.trim()) return;
+  dialog.innerHTML = `<h2 id="editor-title">Notes for ${escape(dog.name)}</h2>
+    <p class="notes-text">${escape(dog.notes)}</p>
+    <div class="row-actions">${button('Close', 'cancel', 'autofocus')}</div>`;
+  dialog.showModal();
+}
 function editCourse(course) {
   const courseDay = course?.day ?? fromKey(date).getDay();
   const hasHistory = course && (Object.keys(course.marks).length || course.closed.length);
@@ -438,6 +444,7 @@ document.addEventListener('click', event => {
       case 'edit-course': editCourse(course); return;
       case 'add-dog': editDog(course); return;
       case 'edit-dog': editDog(course, course.dogs.find(item => item.id === dog)); return;
+      case 'notes': openNotes(course.dogs.find(item => item.id === dog)); return;
       case 'cancel': dialog.close(); return;
       case 'mark': setMark(dog, mark); break;
       case 'remove-after': removeDog(dog, shift(date, 1)); break;
