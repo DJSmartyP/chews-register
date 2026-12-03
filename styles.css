@@ -85,14 +85,29 @@ h3 { font-size: 1.05rem; }
 .practice-load > p { margin: 0; }
 .muted, .status { color: var(--muted); }
 .status { padding-block: 12px 26px; }
-.dog-row { display: grid; grid-template-columns: minmax(140px, .8fr) minmax(0, 2fr); align-items: start; gap: 8px; }
-.dog-row p { margin-top: 3px; white-space: pre-wrap; }
+.dog-row { display: grid; grid-template-columns: minmax(220px, 3fr) minmax(0, 7fr); align-items: center; gap: 8px 12px; padding: 8px 10px; }
+.attendance-info { display: flex; align-items: center; gap: 8px; }
+.attendance-name { flex: 1; min-width: 0; }
+.attendance-title { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
+.attendance-title h3 { min-width: 0; }
+.attendance-review {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  border-top: 1px solid #e8c8ba;
+  padding-top: 6px;
+}
+.attendance-review .removal-label { margin-top: 0; }
+.attendance-review button { margin-inline-start: auto; }
 .marks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.mark { padding: 8px 6px; line-height: 1.25; min-height: 52px; font-size: .9rem; background: var(--mark-bg); color: var(--mark-ink); border-color: var(--mark-line); }
+.mark { padding: 6px; line-height: 1.25; min-height: 48px; font-size: .9rem; background: var(--mark-bg); color: var(--mark-ink); border-color: var(--mark-line); }
 .mark[data-mark="✓"], .register-mark[data-mark="✓"] { --mark-bg: #dcefe6; --mark-ink: #154e39; --mark-line: #658f79; }
 .mark[data-mark="A"], .register-mark[data-mark="A"] { --mark-bg: #ffe4c7; --mark-ink: #8b4210; --mark-line: #c47b3d; }
 .mark[data-mark="–"], .register-mark[data-mark="–"] { --mark-bg: #f8e6de; --mark-ink: #793f29; --mark-line: #b88370; }
 .mark[data-mark="P"], .register-mark[data-mark="P"] { --mark-bg: #e2edf8; --mark-ink: #214b6e; --mark-line: #718ca7; }
+.marks[data-unmarked] .mark { background: white; }
 .mark[aria-pressed="true"] {
   color: white;
   background: var(--mark-ink);
@@ -100,7 +115,7 @@ h3 { font-size: 1.05rem; }
   box-shadow: inset 0 0 0 2px white;
   font-weight: 800;
 }
-.notes-button { margin-top: 5px; }
+.notes-button { flex-shrink: 0; padding-inline: 9px; }
 .notes-text { margin-block: 10px 16px; white-space: pre-wrap; }
 .register-mark {
   display: inline-grid;
@@ -191,7 +206,10 @@ input, textarea, select { min-width: 0; max-width: 100%; border: 1px solid #9caf
 .file-picker:focus-within .file-picker-face { outline: 3px solid #a36a00; outline-offset: 3px; }
 .file-picker-name { min-width: 0; overflow-wrap: anywhere; font-weight: 400; }
 textarea { resize: vertical; }
-@media (max-width: 640px) { .dog-row { grid-template-columns: 1fr; } }
+@media (max-width: 690px) {
+  .dog-row { grid-template-columns: minmax(0, 1fr); }
+  .attendance-review button { margin-inline-start: 0; }
+}
 @media (max-width: 450px) {
   .frame { width: calc(100% - 22px); }
   .course-row { grid-template-columns: 1fr; }

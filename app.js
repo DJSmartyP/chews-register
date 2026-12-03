@@ -143,15 +143,28 @@ function sessionPanel(course) {
   const entries = course.marks[date] || {};
   const marked = dogs.filter(dog => entries[dog.id]).length;
   const review = new Set(dogs.filter(dog => pendingRemoval(course, dog, date)).map(dog => dog.id));
-  const attendance = dog => `<article class="panel dog-row${review.has(dog.id) ? ' removal-row' : ''}"><div>${dogTitle(dog)}
-    ${standardOn(dog, date) ? `<p class="learner-standard">Standard ${standardBadge(standardOn(dog, date))}</p>` : ''}
-    ${dog.notes.trim() ? button('Notes', 'notes', `class="notes-button" data-dog="${dog.id}"`) : ''}
-    ${review.has(dog.id) ? `<p class="removal-label">${icon('warning')} Review removal</p>
-      <p class="muted">${REMOVAL_THRESHOLD} consecutive absences without a message.</p>
-      ${button('Remove from future sessions', 'remove-after', `class="danger" data-dog="${dog.id}"`)}` : ''}</div>
-    <div class="marks" role="group" aria-label="Attendance for ${escape(dog.name)}">
-    ${MARKS.map(([mark, label]) => button(label, 'mark',
-      `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${entries[dog.id] === mark}"`, null)).join('')}</div></article>`;
+  const attendance = dog => {
+    const reviewing = review.has(dog.id);
+    const currentMark = entries[dog.id];
+    return `<article class="panel dog-row${reviewing ? ' removal-row' : ''}">
+      <div class="attendance-info">
+        <div class="attendance-name">
+          <div class="attendance-title"><h3>${escape(dog.name)}</h3>${standardBadge(standardOn(dog, date))}</div>
+          <p class="muted">${escape(dog.handler)}</p>
+        </div>
+        ${dog.notes.trim() ? button('Notes', 'notes', `class="notes-button" data-dog="${dog.id}"`) : ''}
+      </div>
+      <div class="marks"${currentMark ? '' : ' data-unmarked'} role="group" aria-label="Attendance for ${escape(dog.name)}">
+        ${MARKS.map(([mark, label]) => button(label, 'mark',
+          `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${currentMark === mark}"`, null)).join('')}
+      </div>
+      ${reviewing ? `<div class="attendance-review">
+        <span class="removal-label">${icon('warning')} Review removal</span>
+        <span class="muted">${REMOVAL_THRESHOLD} consecutive Absent (No Call) marks.</span>
+        ${button('Remove from future sessions', 'remove-after', `class="danger" data-dog="${dog.id}"`)}
+      </div>` : ''}
+    </article>`;
+  };
   return `${hero(course.name, `${showDate(date)} · ${course.time}`, { section: sessionSection })}
     <div class="toolbar"><div class="row-actions">${button('Register history', 'history')}${button('Course details', 'course')}
     ${shift(date, -7) >= course.start ? button('Previous session', 'session-back') : ''}
