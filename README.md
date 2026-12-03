@@ -16,6 +16,8 @@ In **Courses → Practice registers**, select **Load six weeks of practice data*
 
 Open a course and select **Register history** to review past sessions. Former learners are labelled with their leaving date, and later sessions are shaded in their rows.
 
+Bronze, Silver and Gold are shown on the session dates they apply to. Changing **Current Standard** applies from today and preserves the standard on sessions already marked. Older records created before standards were tracked by date have no dated level to show.
+
 To return a former learner to the course, open **Former learners → Edit details**, tick **Reinstate learner**, and save. Their earlier attendance and time away stay in Register history.
 
 ## Back up the tablet

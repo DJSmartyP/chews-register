@@ -42,6 +42,23 @@ export function reinstate(dog, date = dateKey()) {
   if (dog.left < date) (dog.breaks ||= []).push({ left: dog.left, rejoined: date });
   dog.left = '';
 }
+export function standardOn(dog, date) {
+  return dog.sessionStandards?.[date] ??
+    dog.standardChanges?.findLast(change => change.date <= date)?.standard;
+}
+export function saveStandard(course, dog, standard, today = dateKey()) {
+  if (dog.standardChanges && dog.standard === standard) return;
+  const effective = today < dog.joined ? dog.joined : today;
+  const changes = dog.standardChanges || [];
+  for (const [date, marks] of Object.entries(course.marks)) {
+    if (date < effective || !marks[dog.id]) continue;
+    const recorded = standardOn(dog, date);
+    if (recorded !== undefined) (dog.sessionStandards ||= {})[date] = recorded;
+  }
+  dog.standardChanges = [...changes.filter(change => change.date !== effective), { date: effective, standard }]
+    .sort((first, second) => first.date.localeCompare(second.date));
+  dog.standard = dog.standardChanges.at(-1).standard;
+}
 export function streak(course, dog, date) {
   let count = 0;
   const start = enrollmentStart(dog, date);
@@ -67,7 +84,19 @@ export function pendingRemoval(course, dog, date) {
 }
 export function load(storage) {
   const saved = storage.getItem(STORE);
-  return saved ? validate(JSON.parse(saved)) : { version: 1, courses: [] };
+  if (!saved) return { version: 1, courses: [] };
+  const state = validate(JSON.parse(saved));
+  const today = dateKey();
+  let changed = false;
+  for (const course of state.courses) {
+    for (const dog of course.dogs) {
+      if (dog.standardChanges) continue;
+      dog.standardChanges = [{ date: today < dog.joined ? dog.joined : today, standard: dog.standard }];
+      changed = true;
+    }
+  }
+  if (changed) save(storage, state);
+  return state;
 }
 export function save(storage, state) {
   storage.setItem(STORE, JSON.stringify(state));
@@ -95,6 +124,23 @@ function validEnrollment(dog) {
   }
   return dog.left === '' || (validDate(dog.left) && dog.left > start);
 }
+function validStandard(code) {
+  return STANDARDS.some(([key]) => key === code);
+}
+function validStandardHistory(course, dog) {
+  if (!validStandard(dog.standard)) return false;
+  if (dog.standardChanges !== undefined) {
+    if (!Array.isArray(dog.standardChanges) || !dog.standardChanges.length) return false;
+    let previous = '';
+    for (const change of dog.standardChanges) {
+      if (!record(change) || !validDate(change.date) || change.date <= previous || !validStandard(change.standard)) return false;
+      previous = change.date;
+    }
+    if (dog.standardChanges.at(-1).standard !== dog.standard) return false;
+  }
+  return dog.sessionStandards === undefined || (record(dog.sessionStandards) &&
+    Object.entries(dog.sessionStandards).every(([day, code]) => validDate(day) && sessionOn(course, day) && validStandard(code)));
+}
 export function validate(state) {
   const invalid = () => { throw new Error('This file does not contain a valid CHeWs register.'); };
   if (!record(state) || state.version !== 1 || !Array.isArray(state.courses)) invalid();
@@ -110,7 +156,7 @@ export function validate(state) {
       if (!record(dog) || !validId(dog.id) || dogs.has(dog.id) ||
           !validText(dog.name, 80, true) || !validText(dog.handler, 80, true) || !validText(dog.notes, 2000) ||
           !validEnrollment(dog) ||
-          !STANDARDS.some(([key]) => key === dog.standard)) invalid();
+          !validStandardHistory(course, dog)) invalid();
       dogs.add(dog.id);
     }
     if (course.closed.some(date => !validDate(date) || !sessionOn(course, date))) invalid();

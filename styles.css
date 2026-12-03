@@ -136,13 +136,33 @@ th, td { padding: 5px 7px; border-bottom: 1px solid var(--line); }
 th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; min-width: 125px; border-right: 1px solid var(--line); }
 thead th { padding-inline: 4px; background: var(--mint); }
 thead th:first-child { padding-inline: 7px; }
-thead th:last-child { width: 5.1rem; }
 tbody th, tbody td { background: #fff; }
 tbody tr:nth-child(even) th, tbody tr:nth-child(even) td { background: #f6faf8; }
 tbody .after-departure, tbody tr:nth-child(even) .after-departure, .departure-swatch { background: #e9edf0; }
 .after-departure, .departure-label { color: #425360; }
 .after-departure { font-size: .875rem; }
 .history-handler { display: block; font-weight: 500; color: var(--muted); }
+.history-day { display: grid; justify-items: center; gap: 3px; }
+.learner-standard { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); }
+.standard-badge {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  border: 1px solid var(--medal-border);
+  border-radius: 999px;
+  padding: 2px 6px 2px 3px;
+  color: var(--medal-text);
+  background: var(--medal-bg);
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.standard-badge[data-level="bronze"] { --medal-bg: #f7e7d9; --medal-border: #c68760; --medal-text: #764222; }
+.standard-badge[data-level="silver"] { --medal-bg: #eef1f7; --medal-border: #9aaabc; --medal-text: #3d536e; }
+.standard-badge[data-level="gold"] { --medal-bg: #fff0b5; --medal-border: #c19a39; --medal-text: #705006; }
+.standard-medal { display: inline-grid; place-items: center; border-radius: 50%; background: linear-gradient(145deg, #fff9, var(--medal-border)); }
+.standard-medal .button-icon { width: 1.2em; height: 1.2em; }
 .departure-label {
   display: inline-block;
   margin-top: 3px;

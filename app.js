@@ -1,5 +1,6 @@
 import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearestSession,
-  enrolledOn, absencePeriod, enrollmentStart, reinstate, streak, pendingRemoval, REMOVAL_THRESHOLD, load, save, validate } from './model.mjs';
+  enrolledOn, absencePeriod, enrollmentStart, reinstate, standardOn, saveStandard,
+  streak, pendingRemoval, REMOVAL_THRESHOLD, load, save, validate } from './model.mjs';
 import { createBackup, restoreBackup } from './backup.mjs';
 import { backupFilename, loadOwner, setOwner } from './owner.mjs';
 import { addPracticeCourses, isPracticeCourse, practiceAvailable } from './practice.mjs';
@@ -111,15 +112,17 @@ function coursesPanel() {
 function dogTitle(dog) {
   return `<h3>${escape(dog.name)}</h3><p class="muted">${escape(dog.handler)}</p>`;
 }
-function standardLabel(dog) {
-  return STANDARDS.find(([code]) => code === dog.standard)[1];
+function standardBadge(code) {
+  if (!code) return '';
+  const label = STANDARDS.find(([key]) => key === code)[1];
+  return `<span class="standard-badge" data-level="${label.toLowerCase()}"><span class="standard-medal">${icon('medal')}</span>${label}</span>`;
 }
 function registerMark(mark) {
   return mark ? `<span class="register-mark" data-mark="${mark}">${mark}</span>` : '';
 }
 function coursePanel(course) {
   const dogCard = dog => `<article class="panel course-row"><div>${dogTitle(dog)}
-    ${dog.standard ? `<p>Current Standard · ${standardLabel(dog)}</p>` : ''}
+    ${dog.standard ? `<p class="learner-standard">Current Standard ${standardBadge(dog.standard)}</p>` : ''}
     ${dog.notes ? `<p>${escape(dog.notes)}</p>` : ''}
     ${dog.left ? `<p class="muted">Left course · ${showDate(dog.left)}</p>` : ''}</div>
     <div class="row-actions">${button('Edit details', 'edit-dog', `data-dog="${dog.id}"`)}
@@ -141,6 +144,7 @@ function sessionPanel(course) {
   const marked = dogs.filter(dog => entries[dog.id]).length;
   const review = new Set(dogs.filter(dog => pendingRemoval(course, dog, date)).map(dog => dog.id));
   const attendance = dog => `<article class="panel dog-row${review.has(dog.id) ? ' removal-row' : ''}"><div>${dogTitle(dog)}
+    ${standardOn(dog, date) ? `<p class="learner-standard">Standard ${standardBadge(standardOn(dog, date))}</p>` : ''}
     ${dog.notes.trim() ? button('Notes', 'notes', `class="notes-button" data-dog="${dog.id}"`) : ''}
     ${review.has(dog.id) ? `<p class="removal-label">${icon('warning')} Review removal</p>
       <p class="muted">${REMOVAL_THRESHOLD} consecutive absences without a message.</p>
@@ -184,26 +188,25 @@ function historyPanel(course) {
           return `<td class="after-departure" aria-label="Not enrolled on this date">${first ? (period.rejoined ? 'Away' : status) : ''}</td>`;
         }
         if (course.closed.includes(day)) return '<td>Closed</td>';
-        if (mark === '–' && streak(course, dog, day) === REMOVAL_THRESHOLD) {
-          showThresholdKey = true;
-          return `<td aria-label="Removal threshold reached: ${REMOVAL_THRESHOLD} consecutive no-message absences">
-            <span class="register-mark threshold-mark" data-mark="–">${icon('warning')} –</span></td>`;
-        }
-        return `<td>${registerMark(mark)}</td>`;
-      }).join('')}
-      <td aria-label="${standardLabel(dog)}">${dog.standard}</td></tr>`;
+        const standard = (mark || enrolledOn(dog, day)) ? standardBadge(standardOn(dog, day)) : '';
+        const threshold = mark === '–' && streak(course, dog, day) === REMOVAL_THRESHOLD;
+        if (threshold) showThresholdKey = true;
+        const attendance = threshold
+          ? `<span class="register-mark threshold-mark" data-mark="–" role="img" aria-label="Removal threshold reached: ${REMOVAL_THRESHOLD} consecutive no-call absences">${icon('warning')} –</span>`
+          : registerMark(mark);
+        return `<td><div class="history-day">${attendance}${standard}</div></td>`;
+      }).join('')}</tr>`;
   };
   return `${hero('Register history', course.name, { section: 'courses' })}
     <div class="toolbar"><div class="row-actions">${button('Course details', 'course')}
     ${shift(weekEnd, -56) >= course.start ? button('Earlier weeks', 'history-back') : ''}
     ${button('Later weeks', 'history-next')}</div></div>
-    <section class="stack"><p id="weekly-help" class="muted">Select a date to open its register. Scroll across for more weeks.</p>
+    <section class="stack"><p id="weekly-help" class="muted">Select a date to open its register. A medal shows the standard recorded for that date.</p>
     <div class="panel table-scroll" tabindex="0" aria-label="Register history" aria-describedby="weekly-help">
     <table><thead><tr><th scope="col">Dog and handler</th>${dates.map(day => `<th scope="col">${button(
-      shortDate.format(fromKey(day)), 'history-date', `data-date="${day}" aria-label="${showDate(day)}"`)}</th>`).join('')}
-    <th scope="col">Current Standard</th></tr></thead><tbody>
+      shortDate.format(fromKey(day)), 'history-date', `data-date="${day}" aria-label="${showDate(day)}"`)}</th>`).join('')}</tr></thead><tbody>
     ${visible.map(historyRow).join('') ||
-      `<tr><td colspan="${dates.length + 2}">No dogs enrolled for these dates.</td></tr>`}</tbody></table></div>
+      `<tr><td colspan="${dates.length + 1}">No dogs enrolled for these dates.</td></tr>`}</tbody></table></div>
     <p class="muted history-key">${MARKS.map(([mark, label]) => mark + ' ' + label).join(' · ')}
     ${showThresholdKey ? `<span class="threshold-key">${icon('warning')} Removal threshold reached on this date.</span>` : ''}
     ${showDepartureKey ? '<span><span class="departure-swatch" aria-hidden="true"></span> Shaded cells are weeks away from the course.</span>' : ''}</p></section>`;
@@ -344,7 +347,8 @@ function openNotes(dog) {
 }
 function editCourse(course) {
   const courseDay = course?.day ?? fromKey(date).getDay();
-  const hasHistory = course && (Object.keys(course.marks).length || course.closed.length);
+  const hasHistory = course && (Object.keys(course.marks).length || course.closed.length ||
+    course.dogs.some(dog => Object.keys(dog.sessionStandards || {}).length));
   openEditor(course ? 'Edit weekly course' : 'Add a weekly course', 'course', `
     <label>Course name <input name="name" required maxlength="80" value="${escape(course?.name || '')}"></label>
     <label>Repeats every <select name="day" ${hasHistory ? 'disabled' : ''}>${WEEKDAYS.map((day, i) =>
@@ -362,6 +366,7 @@ function editDog(course, dog) {
     <label>Joined course <input name="joined" type="date" required ${fixedJoin ? 'disabled' : ''} value="${dog?.joined || dateKey()}"></label>
     <label>Current Standard <select name="standard">${STANDARDS.map(([code, label]) =>
       `<option value="${code}" ${dog?.standard === code ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    ${dog ? '<p class="muted">Changes apply from today. Sessions already recorded keep their previous standard.</p>' : ''}
     <label>Dog notes <textarea name="notes" maxlength="2000" rows="3">${escape(dog?.notes || '')}</textarea></label>
     ${dog?.left ? `<label class="checkbox-field"><input type="checkbox" name="reinstate"> Reinstate learner</label>
       <p class="muted">They return from today. Past attendance and weeks away stay in the register history.</p>` : ''}
@@ -375,13 +380,19 @@ function viewedCourse(next) {
 function setMark(dogId, mark) {
   persist(next => {
     const course = viewedCourse(next);
+    const dog = course.dogs.find(item => item.id === dogId);
     if (!sessionOn(course, date) || course.closed.includes(date) ||
-        !course.dogs.some(dog => dog.id === dogId && enrolledOn(dog, date))) {
+        !dog || !enrolledOn(dog, date)) {
       throw new Error('This learner is unavailable for this date.');
     }
     const entries = course.marks[date] ||= {};
-    if (entries[dogId] === mark) delete entries[dogId];
-    else entries[dogId] = mark;
+    if (entries[dogId] === mark) {
+      delete entries[dogId];
+    } else {
+      const standard = standardOn(dog, date);
+      if (standard !== undefined) (dog.sessionStandards ||= {})[date] = standard;
+      entries[dogId] = mark;
+    }
     if (!Object.keys(entries).length) delete course.marks[date];
   }, 'Attendance saved on this tablet.');
 }
@@ -507,8 +518,9 @@ document.addEventListener('submit', async event => {
         const course = viewedCourse(next);
         const id = value('id');
         const dog = id ? course.dogs.find(item => item.id === id) : { id: crypto.randomUUID(), left: '' };
-        Object.assign(dog, { name: value('name'), handler: value('handler'), notes: value('notes'), standard: value('standard') });
+        Object.assign(dog, { name: value('name'), handler: value('handler'), notes: value('notes') });
         if (data.has('joined')) dog.joined = value('joined');
+        saveStandard(course, dog, value('standard'), id ? dateKey() : dog.joined);
         if (data.has('reinstate')) reinstate(dog);
         if (!id) course.dogs.push(dog);
       }, 'Dog and handler details saved.');

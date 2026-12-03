@@ -45,7 +45,10 @@ export function addPracticeCourses(state, today = dateKey()) {
     const dogs = roster.map(([name, handler, standard, notes, attendance]) => {
       const id = crypto.randomUUID();
       Array.from(attendance).forEach((mark, index) => { marks[dates[index]][id] = mark; });
-      return { id, name, handler, standard, notes, joined: dates[0], left: dates[attendance.length] || '' };
+      return {
+        id, name, handler, standard, notes, joined: dates[0], left: dates[attendance.length] || '',
+        standardChanges: [{ date: dates[0], standard }]
+      };
     });
     state.courses.push({ id, name, time, day: WEDNESDAY, start: dates[0], dogs, closed: [], marks });
   }
