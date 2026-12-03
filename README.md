@@ -20,6 +20,8 @@ Bronze, Silver and Gold are shown on the session dates they apply to. Changing *
 
 To return a former learner to the course, open **Former learners → Edit details**, tick **Reinstate learner**, and save. Their earlier attendance and time away stay in Register history.
 
+**Close course** pauses the course from today until staff select **Reopen course**. Its register history remains available. For permanent removal, use **Course options → Delete course and all records** and confirm. The deletion is included in the next successful cloud upload.
+
 ## Back up the tablet
 
 The working register and its owner name save in the tablet's browser storage. Set the owner name once when prompted, including when upgrading an existing register. Use the same name when setting up a replacement device. Name matching ignores capitalisation and extra spaces.

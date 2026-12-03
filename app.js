@@ -1,5 +1,5 @@
 import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearestSession,
-  enrolledOn, absencePeriod, enrollmentStart, reinstate, standardOn, saveStandard,
+  courseIsClosed, courseClosedOn, setCourseClosed, enrolledOn, absencePeriod, enrollmentStart, reinstate, standardOn, saveStandard,
   streak, pendingRemoval, REMOVAL_THRESHOLD, load, save, validate } from './model.mjs';
 import { createBackup, restoreBackup } from './backup.mjs';
 import { backupFilename, loadOwner, setOwner } from './owner.mjs';
@@ -77,13 +77,15 @@ function hero(title, sub, { section = 'today', art } = {}) {
 }
 function courseList(courses, byDay) {
   return courses.map(course => `<article class="panel course-row course-list-row">
-    <div><h2>${escape(course.name)}</h2><p class="muted">${byDay ? '' : WEEKDAYS[course.day] + ' · '}${course.time}</p></div>
+    <div><h2>${escape(course.name)}</h2><p class="muted">${byDay ? '' : WEEKDAYS[course.day] + ' · '}${course.time}
+      ${!byDay && courseIsClosed(course) ? ' · <strong class="course-state">Closed</strong>' : ''}</p></div>
     ${button(byDay ? 'Take register' : 'Open course', byDay ? 'session' : 'course',
        `${isPracticeCourse(course) ? '' : 'class="primary" '}data-course="${course.id}"`)}
     </article>`).join('');
 }
 function todayPanel() {
-  const courses = state.courses.filter(course => sessionOn(course, date)).sort((a, b) => a.time.localeCompare(b.time));
+  const courses = state.courses.filter(course => sessionOn(course, date) && !courseClosedOn(course, date))
+    .sort((a, b) => a.time.localeCompare(b.time));
   const classes = courses.filter(course => !isPracticeCourse(course));
   const practice = courses.filter(isPracticeCourse);
   const otherDay = date !== dateKey();
@@ -129,20 +131,26 @@ function coursePanel(course) {
     ${dog.left ? '' : button('Remove from course', 'remove-dog', `class="danger" data-dog="${dog.id}"`)}</div></article>`;
   const active = course.dogs.filter(dog => !dog.left);
   const former = course.dogs.filter(dog => dog.left);
-  return `${hero(course.name, `Every ${WEEKDAYS[course.day]} at ${course.time}`, { section: 'courses' })}
+  const closed = courseIsClosed(course);
+  return `${hero(course.name, `${closed ? 'Course closed · ' : ''}Every ${WEEKDAYS[course.day]} at ${course.time}`, { section: 'courses' })}
     <div class="toolbar"><div class="row-actions">${button('All courses', 'courses')}${button('Edit course', 'edit-course')}
-    ${button('Register history', 'history')}${button('Open next session', 'next-session')}</div>
+    ${button('Register history', 'history')}${closed ? '' : button('Open next session', 'next-session')}
+    ${closed ? button('Reopen course', 'toggle-course', '', 'reopen') : button('Close course', 'toggle-course')}</div>
     ${button('Add dog and handler', 'add-dog', 'class="primary"')}</div>
     <section class="stack"><h2>Dogs and handlers</h2>${active.map(dogCard).join('') ||
       '<p class="panel">Add a dog and handler to start taking attendance.</p>'}</section>
-    ${former.length ? `<details><summary>${icon('disclosure')} Former learners (${former.length})</summary><div class="stack">${former.map(dogCard).join('')}</div></details>` : ''}`;
+    ${former.length ? `<details><summary>${icon('disclosure')} Former learners (${former.length})</summary><div class="stack">${former.map(dogCard).join('')}</div></details>` : ''}
+    <details class="course-options"><summary>${icon('disclosure')} Course options</summary>
+      ${button('Delete course and all records', 'delete-course', 'class="danger"')}
+    </details>`;
 }
 function sessionPanel(course) {
   const closed = course.closed.includes(date);
+  const paused = courseClosedOn(course, date);
   const dogs = course.dogs.filter(dog => enrolledOn(dog, date));
   const entries = course.marks[date] || {};
   const marked = dogs.filter(dog => entries[dog.id]).length;
-  const review = new Set(dogs.filter(dog => pendingRemoval(course, dog, date)).map(dog => dog.id));
+  const review = new Set(dogs.filter(dog => !paused && pendingRemoval(course, dog, date)).map(dog => dog.id));
   const attendance = dog => {
     const reviewing = review.has(dog.id);
     const currentMark = entries[dog.id];
@@ -156,7 +164,7 @@ function sessionPanel(course) {
       <div class="attendance-controls">
         <div class="marks"${currentMark ? '' : ' data-unmarked'} role="group" aria-label="Attendance for ${escape(dog.name)}">
           ${MARKS.map(([mark, label]) => button(label, 'mark',
-            `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${currentMark === mark}"`, null)).join('')}
+            `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${currentMark === mark}" ${paused ? 'disabled' : ''}`, null)).join('')}
         </div>
         ${dog.notes.trim() ? button('Notes', 'notes', `class="notes-button" data-dog="${dog.id}"`) : ''}
       </div>
@@ -171,9 +179,10 @@ function sessionPanel(course) {
     <div class="toolbar"><div class="row-actions">${button('Register history', 'history')}${button('Course details', 'course')}
     ${shift(date, -7) >= course.start ? button('Previous session', 'session-back') : ''}
     ${button('Next session', 'session-next')}</div>
-    ${closed ? button('Reopen session', 'close-session', '', 'reopen') : marked ? '' : button('Close session', 'close-session')}</div>
-    <section class="stack"><h2>${closed ? 'Session closed' : `Attendance · ${marked} of ${dogs.length} marked`}</h2>
-    ${closed ? '<p class="panel">This date is skipped for attendance and absence streaks.</p>' :
+    ${paused ? '' : closed ? button('Reopen session', 'close-session', '', 'reopen') : marked ? '' : button('Close session', 'close-session')}</div>
+    <section class="stack"><h2>${paused ? 'Course closed on this date' : closed ? 'Session closed' : `Attendance · ${marked} of ${dogs.length} marked`}</h2>
+    ${paused && !marked ? '<p class="panel">No attendance is taken while the course is closed.</p>' :
+      closed ? '<p class="panel">This date is skipped for attendance and absence streaks.</p>' :
       dogs.map(attendance).join('') || '<p class="panel">No dogs enrolled for this date. Open course details to add a dog and handler.</p>'}</section>`;
 }
 function historyPanel(course) {
@@ -203,6 +212,7 @@ function historyPanel(course) {
           return `<td class="after-departure" aria-label="Not enrolled on this date">${first ? (period.rejoined ? 'Away' : status) : ''}</td>`;
         }
         if (course.closed.includes(day)) return '<td>Closed</td>';
+        if (courseClosedOn(course, day) && !mark) return '<td>Closed</td>';
         const standard = (mark || enrolledOn(dog, day)) ? standardBadge(standardOn(dog, day)) : '';
         const threshold = mark === '–' && streak(course, dog, day) === REMOVAL_THRESHOLD;
         if (threshold) showThresholdKey = true;
@@ -396,7 +406,7 @@ function setMark(dogId, mark) {
   persist(next => {
     const course = viewedCourse(next);
     const dog = course.dogs.find(item => item.id === dogId);
-    if (!sessionOn(course, date) || course.closed.includes(date) ||
+    if (!sessionOn(course, date) || course.closed.includes(date) || courseClosedOn(course, date) ||
         !dog || !enrolledOn(dog, date)) {
       throw new Error('This learner is unavailable for this date.');
     }
@@ -468,6 +478,20 @@ document.addEventListener('click', event => {
       case 'history-next': weekEnd = shift(weekEnd, 56); break;
       case 'add-course': editCourse(); return;
       case 'edit-course': editCourse(course); return;
+      case 'toggle-course': {
+        const closing = !courseIsClosed(course);
+        persist(next => setCourseClosed(viewedCourse(next), closing), closing ? 'Course closed.' : 'Course reopened.');
+        break;
+      }
+      case 'delete-course':
+        if (!window.confirm(`Permanently delete “${course.name}” and all its records? This removes its learners, notes, standards, and attendance from this register.`)) return;
+        persist(next => {
+          viewedCourse(next);
+          next.courses = next.courses.filter(item => item.id !== courseId);
+        }, 'Course and its records deleted.');
+        courseId = undefined;
+        screen = 'courses';
+        break;
       case 'add-dog': editDog(course); return;
       case 'edit-dog': editDog(course, course.dogs.find(item => item.id === dog)); return;
       case 'notes': openNotes(course.dogs.find(item => item.id === dog)); return;
@@ -478,6 +502,7 @@ document.addEventListener('click', event => {
       case 'close-session':
         persist(next => {
           const saved = viewedCourse(next);
+          if (courseClosedOn(saved, date)) throw new Error('This course is closed on this date.');
           if (saved.closed.includes(date)) saved.closed = saved.closed.filter(day => day !== date);
           else if (!Object.keys(saved.marks[date] || {}).length) saved.closed.push(date);
         }, 'Session updated.');

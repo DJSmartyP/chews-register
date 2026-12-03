@@ -19,6 +19,7 @@ const paths = {
   download: 'M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5',
   upload: 'M12 16V4m-4 4 4-4 4 4M4 16v5h16v-5',
   close: 'm6 6 12 12M18 6 6 18',
+  trash: 'M3 6h18m-2 0-1 14H6L5 6m4 0V3h6v3m-5 4v6m4-6v6',
   check: 'm4 12 5 5L20 6',
   notes: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h8',
   medal: 'm7 3 2.5 5m7.5-5-2.5 5M17.5 14a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0ZM12 11.5l.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2Z',
@@ -32,7 +33,8 @@ export const actionIcons = {
   'edit-dog': 'edit', 'edit-course': 'edit', 'remove-dog': 'personRemove', 'remove-after': 'personRemove',
   history: 'table', 'next-session': 'calendar', 'add-dog': 'personAdd', 'session-back': 'previous',
   'session-next': 'next', 'close-session': 'skip', 'history-back': 'previous', 'history-next': 'next',
-  'history-date': 'calendar', cancel: 'close', notes: 'notes'
+  'history-date': 'calendar', cancel: 'close', notes: 'notes',
+  'toggle-course': 'skip', 'delete-course': 'trash'
 };
 
 export function icon(name) {

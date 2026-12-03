@@ -23,6 +23,27 @@ export function shift(key, days) {
 export function sessionOn(course, date) {
   return date >= course.start && fromKey(date).getDay() === course.day;
 }
+export function courseIsClosed(course) {
+  return course.closures?.at(-1)?.until === '';
+}
+export function courseClosedOn(course, date) {
+  return Boolean(course.closures?.some(period => period.from <= date && (!period.until || date < period.until)));
+}
+export function setCourseClosed(course, closed, today = dateKey()) {
+  const periods = course.closures ||= [];
+  const last = periods.at(-1);
+  if (closed && !courseIsClosed(course)) {
+    if (last?.until > today) throw new Error('Check the device date before closing this course.');
+    periods.push({ from: today, until: '' });
+  } else if (!closed && courseIsClosed(course)) {
+    if (today <= last.from) periods.pop();
+    else last.until = today;
+  }
+}
+function omittedFromStreak(course, date) {
+  return course.closed.includes(date) ||
+    (courseClosedOn(course, date) && !Object.keys(course.marks[date] || {}).length);
+}
 export function nearestSession(course, date) {
   const start = date > course.start ? date : course.start;
   return shift(start, (course.day - fromKey(start).getDay() + 7) % 7);
@@ -63,7 +84,7 @@ export function streak(course, dog, date) {
   let count = 0;
   const start = enrollmentStart(dog, date);
   for (let current = date; current >= course.start && current >= start && enrolledOn(dog, current); current = shift(current, -7)) {
-    if (course.closed.includes(current)) continue;
+    if (omittedFromStreak(course, current)) continue;
     if (course.marks[current]?.[dog.id] !== '–') break;
     count++;
   }
@@ -74,7 +95,7 @@ export function pendingRemoval(course, dog, date) {
   const start = enrollmentStart(dog, date);
   for (const day of Object.keys(course.marks).sort().reverse()) {
     if (day < start) break;
-    if (day > date || course.closed.includes(day)) continue;
+    if (day > date || omittedFromStreak(course, day)) continue;
     const mark = course.marks[day][dog.id];
     if (!mark) continue;
     if (mark !== '–') return false;
@@ -114,6 +135,17 @@ function validText(value, max, required = false) {
 function record(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+function validClosures(closures) {
+  if (closures === undefined) return true;
+  if (!Array.isArray(closures)) return false;
+  let lastEnd = '';
+  for (const period of closures) {
+    if (lastEnd === null || !record(period) || !validDate(period.from) ||
+        period.from < lastEnd || (period.until !== '' && (!validDate(period.until) || period.until <= period.from))) return false;
+    lastEnd = period.until || null;
+  }
+  return true;
+}
 function validEnrollment(dog) {
   if (!validDate(dog.joined) || (dog.breaks !== undefined && !Array.isArray(dog.breaks))) return false;
   let start = dog.joined;
@@ -149,7 +181,7 @@ export function validate(state) {
     if (!record(course) || !validId(course.id) || courses.has(course.id) ||
         !validText(course.name, 80, true) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(course.time) ||
         !Number.isInteger(course.day) || course.day < 0 || course.day > 6 || !validDate(course.start) ||
-        !Array.isArray(course.dogs) || !Array.isArray(course.closed) || !record(course.marks)) invalid();
+        !Array.isArray(course.dogs) || !Array.isArray(course.closed) || !validClosures(course.closures) || !record(course.marks)) invalid();
     courses.add(course.id);
     const dogs = new Set();
     for (const dog of course.dogs) {

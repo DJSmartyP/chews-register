@@ -79,6 +79,8 @@ h3 { font-size: 1.05rem; }
 .panel { border: 1px solid var(--line); border-radius: 12px; background: white; padding: 12px; }
 .panel > p { margin-top: 8px; }
 .course-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.course-state { color: #793521; }
+.course-options { padding-top: 6px; }
 .practice-section { padding-top: 10px; border-top: 1px dashed #aebfb4; }
 .practice-section .panel { background: #f4f9f6; }
 .practice-load { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
