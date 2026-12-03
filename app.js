@@ -152,11 +152,13 @@ function sessionPanel(course) {
           <div class="attendance-title"><h3>${escape(dog.name)}</h3>${standardBadge(standardOn(dog, date))}</div>
           <p class="muted">${escape(dog.handler)}</p>
         </div>
-        ${dog.notes.trim() ? button('Notes', 'notes', `class="notes-button" data-dog="${dog.id}"`) : ''}
       </div>
-      <div class="marks"${currentMark ? '' : ' data-unmarked'} role="group" aria-label="Attendance for ${escape(dog.name)}">
-        ${MARKS.map(([mark, label]) => button(label, 'mark',
-          `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${currentMark === mark}"`, null)).join('')}
+      <div class="attendance-controls">
+        <div class="marks"${currentMark ? '' : ' data-unmarked'} role="group" aria-label="Attendance for ${escape(dog.name)}">
+          ${MARKS.map(([mark, label]) => button(label, 'mark',
+            `class="mark" data-dog="${dog.id}" data-mark="${mark}" aria-pressed="${currentMark === mark}"`, null)).join('')}
+        </div>
+        ${dog.notes.trim() ? button('Notes', 'notes', `class="notes-button" data-dog="${dog.id}"`) : ''}
       </div>
       ${reviewing ? `<div class="attendance-review">
         <span class="removal-label">${icon('warning')} Review removal</span>
