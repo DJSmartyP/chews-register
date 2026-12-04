@@ -379,6 +379,29 @@ function render() {
   else if (screen === 'history' && course) content.innerHTML = historyPanel(course);
   else content.innerHTML = coursesPanel();
 }
+function registerView() {
+  return { screen, courseId, date, weekEnd, historyReturnEnd, sessionSection };
+}
+function rememberView(previous) {
+  const view = registerView();
+  if (!Object.keys(view).some(key => view[key] !== previous[key])) return;
+  // Paging updates the current entry so Back returns to the screen we came from.
+  const method = view.screen === previous.screen ? 'replaceState' : 'pushState';
+  window.history[method]({ registerView: view }, '');
+}
+function restoreView(entry) {
+  if (!entry?.registerView) return;
+  ({ screen, courseId, date, weekEnd, historyReturnEnd, sessionSection } = entry.registerView);
+  const course = lookupSafe();
+  if (['course', 'history', 'session'].includes(screen) && !course) {
+    screen = 'courses';
+    courseId = undefined;
+  } else if (screen === 'session' && !sessionOn(course, date)) {
+    screen = 'course';
+  } else if (screen === 'history' && !sessionOn(course, weekEnd)) {
+    weekEnd = nearestSession(course, dateKey());
+  }
+}
 function lookupSafe() {
   return state && lookup();
 }
@@ -460,6 +483,7 @@ function removeDog(id, fromDate) {
 document.addEventListener('click', event => {
   const target = event.target.closest('button[data-action]');
   if (!target) return;
+  const previous = registerView();
   const { action, course: selected, dog, mark, date: selectedDate } = target.dataset;
   if (selected) courseId = selected;
   const course = lookupSafe();
@@ -500,6 +524,7 @@ document.addEventListener('click', event => {
         screen = 'history';
         break;
       case 'history-date':
+        window.history.replaceState({ registerView: previous, historyScroll: content.querySelector('.table-scroll').scrollLeft }, '');
         date = selectedDate;
         sessionSection = 'courses';
         historyReturnEnd = weekEnd;
@@ -540,6 +565,7 @@ document.addEventListener('click', event => {
         break;
       default: return;
     }
+    rememberView(previous);
     render();
     if (action.endsWith('-back') || action.endsWith('-next')) {
       const forward = action.replace(/-back$/, '-next');
@@ -565,7 +591,9 @@ content.addEventListener('change', event => {
     return;
   }
   if (event.target.id === 'day-picker' && event.target.value) {
+    const previous = registerView();
     date = event.target.value;
+    rememberView(previous);
     render();
   }
 });
@@ -573,6 +601,7 @@ document.addEventListener('submit', async event => {
   const kind = event.target.dataset.form;
   if (!kind) return;
   event.preventDefault();
+  const previous = registerView();
   const form = event.target;
   const data = new FormData(form);
   const value = key => data.get(key)?.trim();
@@ -639,6 +668,7 @@ document.addEventListener('submit', async event => {
       form.reset();
     }
     if (dialog.open) dialog.close();
+    rememberView(previous);
     render();
   } catch (error) {
     const errorOutput = kind === 'export' ? form.querySelector('#backup-result') :
@@ -689,6 +719,15 @@ function updateOffline() {
 }
 window.addEventListener('online', updateOffline);
 window.addEventListener('offline', updateOffline);
+window.addEventListener('popstate', event => {
+  if (!event.state?.registerView) return;
+  if (dialog.open) dialog.close();
+  status.textContent = '';
+  restoreView(event.state);
+  render();
+  const table = content.querySelector('.table-scroll');
+  if (table && event.state.historyScroll !== undefined) table.scrollLeft = event.state.historyScroll;
+});
 window.addEventListener('online', () => cloud.queue(2500, false));
 window.addEventListener('focus', () => cloud.queue(2500, false));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) cloud.queue(2500, false); });
@@ -701,6 +740,8 @@ navigation.querySelectorAll('button').forEach(control => {
   control.innerHTML = buttonLabel(escape(control.textContent), actionIcons[control.dataset.action]);
 });
 refreshState();
+restoreView(window.history.state);
+window.history.replaceState({ ...window.history.state, registerView: registerView() }, '');
 render();
 void cloud.init().then(() => {
   if (!owner && cloud.profile?.offer) {
