@@ -32,6 +32,7 @@ let courseId;
 let date = dateKey();
 let weekEnd;
 let historyReturnEnd;
+const HISTORY_WEEKS = 8;
 let closedCoursesExpanded = false;
 let readyOffline = false;
 let storageError = '';
@@ -202,7 +203,8 @@ function sessionPanel(course) {
       dogs.map(attendance).join('') || '<p class="panel">No dogs enrolled for this date. Open course details to add a dog and handler.</p>'}</section>`;
 }
 function historyPanel(course) {
-  const dates = Array.from({ length: 8 }, (_, index) => shift(weekEnd, (index - 7) * 7)).filter(day => day >= course.start);
+  const dates = Array.from({ length: HISTORY_WEEKS }, (_, index) =>
+    shift(weekEnd, (index + 1 - HISTORY_WEEKS) * 7)).filter(day => day >= course.start);
   const firstDate = dates[0];
   const inRange = day => day && day >= firstDate && day <= weekEnd;
   const visible = course.dogs.filter(dog => dates.some(day => enrolledOn(dog, day)) ||
@@ -245,7 +247,7 @@ function historyPanel(course) {
   };
   return `${hero('Register history', course.name, { section: 'courses' })}
     <div class="toolbar"><div class="row-actions">${button('Course details', 'course')}
-    ${shift(weekEnd, -56) >= course.start ? button('Earlier weeks', 'history-back') : ''}
+    ${shift(weekEnd, -HISTORY_WEEKS * 7) >= course.start ? button('Earlier weeks', 'history-back') : ''}
     ${button('Later weeks', 'history-next')}</div></div>
     <section class="stack"><p id="weekly-help" class="muted">Tap a date or an attendance cell to review or edit that register. Blank cells have no attendance mark.</p>
     <div class="panel table-scroll" tabindex="0" aria-label="Register history" aria-describedby="weekly-help">
@@ -486,8 +488,12 @@ document.addEventListener('click', event => {
         break;
       case 'history':
         if (screen === 'session') {
-          const inPreviousRange = historyReturnEnd && date <= historyReturnEnd && date >= shift(historyReturnEnd, -49);
-          weekEnd = inPreviousRange ? historyReturnEnd : date;
+          weekEnd = date;
+          if (historyReturnEnd) {
+            const daysFromEnd = (Date.parse(date) - Date.parse(historyReturnEnd)) / 86_400_000;
+            const pagesFromEnd = Math.ceil(daysFromEnd / (HISTORY_WEEKS * 7));
+            weekEnd = shift(historyReturnEnd, pagesFromEnd * HISTORY_WEEKS * 7);
+          }
         } else {
           weekEnd = nearestSession(course, dateKey());
         }
@@ -499,8 +505,8 @@ document.addEventListener('click', event => {
         historyReturnEnd = weekEnd;
         screen = 'session';
         break;
-      case 'history-back': weekEnd = shift(weekEnd, -56); break;
-      case 'history-next': weekEnd = shift(weekEnd, 56); break;
+      case 'history-back': weekEnd = shift(weekEnd, -HISTORY_WEEKS * 7); break;
+      case 'history-next': weekEnd = shift(weekEnd, HISTORY_WEEKS * 7); break;
       case 'add-course': editCourse(); return;
       case 'edit-course': editCourse(course); return;
       case 'toggle-course': {
@@ -535,6 +541,11 @@ document.addEventListener('click', event => {
       default: return;
     }
     render();
+    if (action.endsWith('-back') || action.endsWith('-next')) {
+      const forward = action.replace(/-back$/, '-next');
+      const control = content.querySelector(`[data-action="${action}"]`) || content.querySelector(`[data-action="${forward}"]`);
+      control?.focus({ preventScroll: true });
+    }
     if (action === 'mark') content.querySelector(`[data-dog="${dog}"][data-mark="${mark}"]`)?.focus({ preventScroll: true });
     if (action === 'history-date') {
       const learner = dog && content.querySelector(`[data-learner="${dog}"]`);
