@@ -203,6 +203,7 @@ function sessionPanel(course) {
       dogs.map(attendance).join('') || '<p class="panel">No dogs enrolled for this date. Open course details to add a dog and handler.</p>'}</section>`;
 }
 function historyPanel(course) {
+  const lastOpened = window.history.state?.openedAttendance;
   const dates = Array.from({ length: HISTORY_WEEKS }, (_, index) =>
     shift(weekEnd, (index + 1 - HISTORY_WEEKS) * 7)).filter(day => day >= course.start);
   const firstDate = dates[0];
@@ -238,11 +239,13 @@ function historyPanel(course) {
         const attendance = threshold
           ? `<span class="register-mark threshold-mark" data-mark="–" role="img" aria-label="Removal threshold reached: ${REMOVAL_THRESHOLD} consecutive no-call absences">${icon('warning')} –</span>`
           : registerMark(mark);
+        const highlighted = lastOpened?.dog === dog.id && lastOpened.date === day;
         const label = [dog.name, showDate(day), MARKS.find(([value]) => value === mark)?.[1] || 'Unmarked',
-          level && STANDARDS.find(([value]) => value === level)?.[1], threshold && 'Removal threshold reached']
+          level && STANDARDS.find(([value]) => value === level)?.[1], threshold && 'Removal threshold reached',
+          highlighted && 'Last opened']
           .filter(Boolean).join(', ');
         return `<td class="history-cell">${button(attendance + standardBadge(level), 'history-date',
-          `class="history-day" data-date="${day}" data-dog="${dog.id}" aria-label="${escape(label)}"`, null)}</td>`;
+          `class="history-day" data-date="${day}" data-dog="${dog.id}" aria-label="${escape(label)}"${highlighted ? ' data-last-opened' : ''}`, null)}</td>`;
       }).join('')}</tr>`;
   };
   return `${hero('Register history', course.name, { section: 'courses' })}
@@ -522,7 +525,8 @@ document.addEventListener('click', event => {
         window.history.replaceState({
           registerView: previous,
           historyScroll: content.querySelector('.table-scroll').scrollLeft,
-          pageScroll: window.scrollY
+          pageScroll: window.scrollY,
+          openedAttendance: dog ? { dog, date: selectedDate } : undefined
         }, '');
         date = selectedDate;
         sessionSection = 'courses';
