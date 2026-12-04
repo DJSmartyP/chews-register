@@ -50,6 +50,6 @@ export function addPracticeCourses(state, today = dateKey()) {
         standardChanges: [{ date: dates[0], standard }]
       };
     });
-    state.courses.push({ id, name, time, day: WEDNESDAY, start: dates[0], dogs, closed: [], marks });
+    state.courses.push({ id, name, time, type: 'mixed', day: WEDNESDAY, start: dates[0], dogs, closed: [], marks });
   }
 }

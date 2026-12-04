@@ -42,12 +42,9 @@ button:disabled { cursor: default; opacity: .6; }
 .primary { background: var(--gold); border-color: var(--gold); }
 .backup-link { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding-inline: 6px; color: var(--green); font-weight: 650; }
 .danger { color: #852d1b; }
-.hero { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-radius: 15px; background: var(--green); color: white; padding: 12px clamp(12px, 2.7vw, 25px); min-height: 76px; }
+.hero { display: flex; align-items: center; gap: clamp(9px, 2vw, 18px); border-radius: 15px; background: var(--green); color: white; padding: 8px clamp(12px, 2.7vw, 25px); min-height: 88px; }
+.hero-copy { min-width: 0; }
 .hero p { margin-top: 4px; color: #e3f2e9; }
-.hero-with-art {
-  min-height: clamp(86px, 14vw, 112px);
-  padding-block: 6px;
-}
 .hero-today.hero-with-art {
   background: radial-gradient(ellipse at 85% 73%, #37765b 0%, var(--green) 57%);
 }
@@ -57,25 +54,13 @@ button:disabled { cursor: default; opacity: .6; }
 .hero-backup { background: var(--backup-bg); color: var(--backup-ink); border: 1px solid #dcc183; }
 .hero-backup p { color: var(--backup-ink); }
 .hero-art { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
-.hero-with-art img {
+.hero-art img {
   display: block;
   flex: 0 0 auto;
-  width: clamp(76px, 16vw, 132px);
-  height: clamp(72px, 12vw, 104px);
+  width: clamp(34px, 8vw, 56px);
+  height: clamp(34px, 8vw, 56px);
   object-fit: contain;
-  object-position: center bottom;
-  filter: drop-shadow(0 9px 9px #05261965);
-}
-.hero-compact-art { min-height: 76px; justify-content: flex-start; gap: clamp(10px, 3vw, 26px); }
-.hero-compact-art .hero-art img {
-  width: clamp(34px, 7vw, 64px);
-  height: clamp(42px, 8vw, 64px);
-  object-position: center;
   filter: drop-shadow(0 3px 3px #05261938);
-}
-.hero-compact-art .hero-art img:only-child {
-  width: clamp(48px, 9vw, 64px);
-  height: clamp(48px, 9vw, 64px);
 }
 .backup-instructions { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
 .backup-instructions p { margin-top: 5px; }

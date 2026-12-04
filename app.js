@@ -1,4 +1,4 @@
-import { MARKS, STANDARDS, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearestSession,
+import { MARKS, STANDARDS, COURSE_TYPES, WEEKDAYS, dateKey, fromKey, shift, sessionOn, nearestSession,
   courseIsClosed, courseClosedOn, setCourseClosed, enrolledOn, absencePeriod, enrollmentStart, reinstate, standardOn, saveStandard,
   streak, pendingRemoval, REMOVAL_THRESHOLD, load, save, validate } from './model.mjs';
 import { createBackup, restoreBackup } from './backup.mjs';
@@ -72,11 +72,11 @@ function persist(change, message) {
   status.textContent = message;
   cloud.queue();
 }
-function hero(title, sub, { section = 'today', art = [], compact = false } = {}) {
-  const artClass = art.length ? ' hero-with-art' + (compact ? ' hero-compact-art' : '') : '';
-  return `<section class="hero hero-${section}${artClass}"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
+function hero(title, sub, { section = 'today', art = [] } = {}) {
+  return `<section class="hero hero-${section}${art.length ? ' hero-with-art' : ''}">
     ${art.length ? `<div class="hero-art">${art.map(name =>
-      `<img src="./assets/${name}.png" alt="" width="320" height="320">`).join('')}</div>` : ''}</section>`;
+      `<img src="./assets/${name}.png" alt="" width="320" height="320">`).join('')}</div>` : ''}
+    <div class="hero-copy"><h1>${escape(title)}</h1><p>${escape(sub)}</p></div></section>`;
 }
 function courseList(courses, byDay) {
   return courses.map(course => `<article class="panel course-row course-list-row">
@@ -92,7 +92,7 @@ function todayPanel() {
   const classes = courses.filter(course => !isPracticeCourse(course));
   const practice = courses.filter(isPracticeCourse);
   const otherDay = date !== dateKey();
-  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), { art: ['register-clipboard'], compact: true })}
+  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), { art: ['register-clipboard'] })}
     <div class="toolbar"><div class="row-actions">${button('Previous day', 'day-back')}${button('Next day', 'day-next')}
     ${otherDay ? button('Back to today', 'today') : ''}</div>
     <label>Choose a date <input type="date" id="day-picker" value="${date}"></label></div>
@@ -108,8 +108,8 @@ function coursesPanel() {
   const empty = closed.some(course => !isPracticeCourse(course))
     ? '<article class="panel"><h2>No open courses</h2><p>Find paused courses under Closed courses.</p></article>'
     : '<article class="panel"><h2>No courses yet</h2><p>Add your first weekly course to start taking attendance.</p></article>';
-  return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', {
-    section: 'courses', art: ['course-bronze', 'course-silver', 'course-gold'], compact: true
+  return `${hero('Courses', 'Manage courses and learners.', {
+    section: 'courses', art: ['course-bronze', 'course-silver', 'course-gold']
   })}
     <div class="toolbar">${button('Add a weekly course', 'add-course', 'class="primary"')}</div>
     <div class="stack">${courseList(open.filter(course => !isPracticeCourse(course)), false) || empty}</div>
@@ -147,7 +147,10 @@ function coursePanel(course) {
   const active = course.dogs.filter(dog => !dog.left);
   const former = course.dogs.filter(dog => dog.left);
   const closed = courseIsClosed(course);
-  return `${hero(course.name, `${closed ? 'Course closed · ' : ''}Every ${WEEKDAYS[course.day]} at ${course.time}`, { section: 'courses' })}
+  const type = course.type ?? 'other';
+  return `${hero(course.name, `${closed ? 'Course closed · ' : ''}${COURSE_TYPES[type]} · Every ${WEEKDAYS[course.day]} at ${course.time}`, {
+    section: 'courses', art: ['course-' + type]
+  })}
     <div class="toolbar"><div class="row-actions">${button('All courses', 'courses')}${button('Edit course', 'edit-course')}
     ${button('Register history', 'history')}${closed ? '' : button('Open next session', 'next-session')}
     ${closed ? button('Reopen course', 'toggle-course', '', 'reopen') : button('Close course', 'toggle-course')}
@@ -250,7 +253,7 @@ function historyPanel(course) {
     ${showDepartureKey ? '<span><span class="departure-swatch" aria-hidden="true"></span> Shaded cells are weeks away from the course.</span>' : ''}</p></section>`;
 }
 function backupPanel() {
-  return `${hero('Backups', `Register owner · ${owner}`, { section: 'backup' })}
+  return `${hero('Backups', `Register owner · ${owner}`, { section: 'backup', art: ['backup-archive'] })}
     <div class="stack">
       <div id="cloud-panel"></div>
       <article class="panel"><h2>Save a backup</h2>
@@ -336,7 +339,7 @@ function render() {
   }
   if (!owner) {
     if (screen === 'backup') {
-      content.innerHTML = `<div class="stack">${hero('Set up cloud backup', 'Sign in to restore a saved register.', { section: 'backup' })}
+      content.innerHTML = `<div class="stack">${hero('Set up cloud backup', 'Sign in to restore a saved register.', { section: 'backup', art: ['backup-archive'] })}
         ${button('Start or continue offline', 'today')}<div id="cloud-panel"></div></div>`;
       updateCloudPanel();
       return;
@@ -391,6 +394,8 @@ function editCourse(course) {
     course.dogs.some(dog => Object.keys(dog.sessionStandards || {}).length));
   openEditor(course ? 'Edit weekly course' : 'Add a weekly course', 'course', `
     <label>Course name <input name="name" required maxlength="80" value="${escape(course?.name || '')}"></label>
+    <label>Course type <select name="type">${Object.entries(COURSE_TYPES).map(([type, label]) =>
+      `<option value="${type}" ${(course?.type ?? 'other') === type ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
     <label>Repeats every <select name="day" ${hasHistory ? 'disabled' : ''}>${WEEKDAYS.map((day, i) =>
       `<option value="${i}" ${i === courseDay ? 'selected' : ''}>${day}</option>`).join('')}</select></label>
     <label>Class time <input name="time" type="time" required value="${course?.time || ''}"></label>
@@ -562,7 +567,7 @@ document.addEventListener('submit', async event => {
       const id = value('id');
       persist(next => {
         const course = id ? viewedCourse(next) : { id: crypto.randomUUID(), dogs: [], marks: {}, closed: [] };
-        Object.assign(course, { name: value('name'), time: value('time') });
+        Object.assign(course, { name: value('name'), time: value('time'), type: value('type') });
         if (data.has('day')) Object.assign(course, { day: Number(value('day')), start: value('start') });
         if (!id) next.courses.push(course);
         courseId = course.id;

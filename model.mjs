@@ -5,6 +5,7 @@ export const MARKS = [
   ['P', 'Club Assisted Attendance']
 ];
 export const STANDARDS = [['', 'None recorded'], ['B', 'Bronze'], ['S', 'Silver'], ['G', 'Gold']];
+export const COURSE_TYPES = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', mixed: 'Mixed', other: 'Other' };
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const REMOVAL_THRESHOLD = 4;
 const STORE = 'chews-class-register-v1';
@@ -180,6 +181,7 @@ export function validate(state) {
   for (const course of state.courses) {
     if (!record(course) || !validId(course.id) || courses.has(course.id) ||
         !validText(course.name, 80, true) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(course.time) ||
+        (course.type !== undefined && (typeof course.type !== 'string' || !Object.hasOwn(COURSE_TYPES, course.type))) ||
         !Number.isInteger(course.day) || course.day < 0 || course.day > 6 || !validDate(course.start) ||
         !Array.isArray(course.dogs) || !Array.isArray(course.closed) || !validClosures(course.closures) || !record(course.marks)) invalid();
     courses.add(course.id);
