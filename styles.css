@@ -146,12 +146,18 @@ summary { display: flex; align-items: center; gap: 8px; cursor: pointer; width: 
 summary::-webkit-details-marker { display: none; }
 summary .button-icon { transform: rotate(-90deg); }
 details[open] > summary .button-icon { transform: none; }
-.table-scroll { overflow: auto; padding: 0; }
-table { width: 100%; border-collapse: collapse; text-align: center; }
+.table-scroll {
+  overflow: auto;
+  max-block-size: 70vh;
+  max-block-size: 70dvh;
+  scroll-padding-block-start: 3.625rem;
+  padding: 0;
+}
+table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: center; }
 th, td { padding: 5px 7px; border-bottom: 1px solid var(--line); }
 th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; min-width: 125px; border-right: 1px solid var(--line); }
-thead th { padding-inline: 4px; background: var(--mint); }
-thead th:first-child { padding-inline: 7px; }
+thead th { position: sticky; top: 0; z-index: 2; padding-inline: 4px; background: var(--mint); }
+thead th:first-child { z-index: 3; padding-inline: 7px; }
 tbody th, tbody td { background: #fff; }
 tbody tr:nth-child(even) th, tbody tr:nth-child(even) td { background: #f6faf8; }
 tbody .after-departure, tbody tr:nth-child(even) .after-departure, .departure-swatch { background: #e9edf0; }

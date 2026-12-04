@@ -521,10 +521,12 @@ document.addEventListener('click', event => {
         weekEnd = screen === 'session' ? date : nearestSession(course, dateKey());
         screen = 'history';
         break;
-      case 'history-date':
+      case 'history-date': {
+        const table = content.querySelector('.table-scroll');
         window.history.replaceState({
           registerView: previous,
-          historyScroll: content.querySelector('.table-scroll').scrollLeft,
+          historyScroll: table.scrollLeft,
+          historyScrollTop: table.scrollTop,
           pageScroll: window.scrollY,
           openedAttendance: dog ? { dog, date: selectedDate } : undefined
         }, '');
@@ -533,6 +535,7 @@ document.addEventListener('click', event => {
         historyReturnEnd = weekEnd;
         screen = 'session';
         break;
+      }
       case 'history-back': weekEnd = shift(weekEnd, -HISTORY_WEEKS * 7); break;
       case 'history-next': weekEnd = shift(weekEnd, HISTORY_WEEKS * 7); break;
       case 'add-course': editCourse(); return;
@@ -729,7 +732,7 @@ window.addEventListener('popstate', event => {
   restoreView(event.state);
   render();
   const table = content.querySelector('.table-scroll');
-  if (table && event.state.historyScroll !== undefined) table.scrollLeft = event.state.historyScroll;
+  table?.scrollTo({ left: event.state.historyScroll, top: event.state.historyScrollTop });
   if (table && event.state.pageScroll !== undefined) window.scrollTo(0, event.state.pageScroll);
 });
 window.addEventListener('online', () => cloud.queue(2500, false));
