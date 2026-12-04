@@ -511,20 +511,19 @@ document.addEventListener('click', event => {
         screen = 'session';
         break;
       case 'history':
-        if (screen === 'session') {
-          weekEnd = date;
-          if (historyReturnEnd) {
-            const daysFromEnd = (Date.parse(date) - Date.parse(historyReturnEnd)) / 86_400_000;
-            const pagesFromEnd = Math.ceil(daysFromEnd / (HISTORY_WEEKS * 7));
-            weekEnd = shift(historyReturnEnd, pagesFromEnd * HISTORY_WEEKS * 7);
-          }
-        } else {
-          weekEnd = nearestSession(course, dateKey());
+        if (screen === 'session' && historyReturnEnd) {
+          window.history.back();
+          return;
         }
+        weekEnd = screen === 'session' ? date : nearestSession(course, dateKey());
         screen = 'history';
         break;
       case 'history-date':
-        window.history.replaceState({ registerView: previous, historyScroll: content.querySelector('.table-scroll').scrollLeft }, '');
+        window.history.replaceState({
+          registerView: previous,
+          historyScroll: content.querySelector('.table-scroll').scrollLeft,
+          pageScroll: window.scrollY
+        }, '');
         date = selectedDate;
         sessionSection = 'courses';
         historyReturnEnd = weekEnd;
@@ -727,6 +726,7 @@ window.addEventListener('popstate', event => {
   render();
   const table = content.querySelector('.table-scroll');
   if (table && event.state.historyScroll !== undefined) table.scrollLeft = event.state.historyScroll;
+  if (table && event.state.pageScroll !== undefined) window.scrollTo(0, event.state.pageScroll);
 });
 window.addEventListener('online', () => cloud.queue(2500, false));
 window.addEventListener('focus', () => cloud.queue(2500, false));
