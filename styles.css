@@ -56,6 +56,7 @@ button:disabled { cursor: default; opacity: .6; }
 .hero-courses p { color: var(--course-ink); }
 .hero-backup { background: var(--backup-bg); color: var(--backup-ink); border: 1px solid #dcc183; }
 .hero-backup p { color: var(--backup-ink); }
+.hero-art { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
 .hero-with-art img {
   display: block;
   flex: 0 0 auto;
@@ -65,6 +66,20 @@ button:disabled { cursor: default; opacity: .6; }
   object-position: center bottom;
   filter: drop-shadow(0 9px 9px #05261965);
 }
+.hero-compact-art { min-height: 76px; }
+.hero-compact-art .hero-art img {
+  width: clamp(34px, 7vw, 64px);
+  height: clamp(42px, 8vw, 64px);
+  object-position: center;
+  filter: drop-shadow(0 3px 3px #05261938);
+}
+.hero-compact-art .hero-art img:only-child {
+  width: clamp(48px, 9vw, 64px);
+  height: clamp(48px, 9vw, 64px);
+}
+.course-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; }
+.course-emblems { display: flex; gap: 2px; align-items: center; }
+.course-emblems img { display: block; width: 25px; height: 25px; object-fit: contain; }
 .backup-instructions { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
 .backup-instructions p { margin-top: 5px; }
 .backup-result:not(:empty) { background: var(--mint); border-radius: 8px; padding: 10px 12px; }

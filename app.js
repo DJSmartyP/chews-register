@@ -72,14 +72,26 @@ function persist(change, message) {
   status.textContent = message;
   cloud.queue();
 }
-function hero(title, sub, { section = 'today', art } = {}) {
-  return `<section class="hero hero-${section}${art ? ' hero-with-art' : ''}"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
-    ${art ? `<img src="./assets/${art}.png" alt="" width="600" height="600">` : ''}</section>`;
+function artwork(names, className) {
+  if (!names.length) return '';
+  return `<div class="${className}">${names.map(name =>
+    `<img src="./assets/${name}.png" alt="" width="320" height="320">`).join('')}</div>`;
+}
+function courseArt(course) {
+  const levels = course.name.toLowerCase().match(/\b(?:bronze|silver|gold)\b/g) || [];
+  return [...new Set(levels)].map(level => `course-${level}`);
+}
+function hero(title, sub, { section = 'today', art = [], compact = false } = {}) {
+  const artClass = art.length ? ' hero-with-art' + (compact ? ' hero-compact-art' : '') : '';
+  return `<section class="hero hero-${section}${artClass}"><div><h1>${escape(title)}</h1><p>${escape(sub)}</p></div>
+    ${artwork(art, 'hero-art')}</section>`;
 }
 function courseList(courses, byDay) {
   return courses.map(course => `<article class="panel course-row course-list-row">
-    <div><h2>${escape(course.name)}</h2><p class="muted">${byDay ? '' : WEEKDAYS[course.day] + ' · '}${course.time}
-      ${!byDay && courseIsClosed(course) ? ' · <strong class="course-state">Closed</strong>' : ''}</p></div>
+    <div><h2>${escape(course.name)}</h2><div class="course-summary">
+      <p class="muted">${byDay ? '' : WEEKDAYS[course.day] + ' · '}${course.time}
+        ${!byDay && courseIsClosed(course) ? ' · <strong class="course-state">Closed</strong>' : ''}</p>
+      ${artwork(courseArt(course), 'course-emblems')}</div></div>
     ${button(byDay ? 'Take register' : 'Open course', byDay ? 'session' : 'course',
        `${isPracticeCourse(course) ? '' : 'class="primary" '}data-course="${course.id}"`)}
     </article>`).join('');
@@ -90,7 +102,7 @@ function todayPanel() {
   const classes = courses.filter(course => !isPracticeCourse(course));
   const practice = courses.filter(isPracticeCourse);
   const otherDay = date !== dateKey();
-  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), { art: 'golden-retriever' })}
+  return `${hero(otherDay ? 'Class registers' : 'Today’s registers', showDate(date), { art: ['golden-retriever'] })}
     <div class="toolbar"><div class="row-actions">${button('Previous day', 'day-back')}${button('Next day', 'day-next')}
     ${otherDay ? button('Back to today', 'today') : ''}</div>
     <label>Choose a date <input type="date" id="day-picker" value="${date}"></label></div>
@@ -106,7 +118,7 @@ function coursesPanel() {
   const empty = closed.some(course => !isPracticeCourse(course))
     ? '<article class="panel"><h2>No open courses</h2><p>Find paused courses under Closed courses.</p></article>'
     : '<article class="panel"><h2>No courses yet</h2><p>Add your first weekly course to start taking attendance.</p></article>';
-  return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', { section: 'courses', art: 'border-collie' })}
+  return `${hero('Courses', 'Set weekly class times and manage dog and handler details.', { section: 'courses', art: ['border-collie'] })}
     <div class="toolbar">${button('Add a weekly course', 'add-course', 'class="primary"')}</div>
     <div class="stack">${courseList(open.filter(course => !isPracticeCourse(course)), false) || empty}</div>
     ${practice.length || canLoadPractice ? `<section class="stack practice-section" aria-labelledby="practice-title">
@@ -143,7 +155,9 @@ function coursePanel(course) {
   const active = course.dogs.filter(dog => !dog.left);
   const former = course.dogs.filter(dog => dog.left);
   const closed = courseIsClosed(course);
-  return `${hero(course.name, `${closed ? 'Course closed · ' : ''}Every ${WEEKDAYS[course.day]} at ${course.time}`, { section: 'courses' })}
+  return `${hero(course.name, `${closed ? 'Course closed · ' : ''}Every ${WEEKDAYS[course.day]} at ${course.time}`, {
+    section: 'courses', art: courseArt(course), compact: true
+  })}
     <div class="toolbar"><div class="row-actions">${button('All courses', 'courses')}${button('Edit course', 'edit-course')}
     ${button('Register history', 'history')}${closed ? '' : button('Open next session', 'next-session')}
     ${closed ? button('Reopen course', 'toggle-course', '', 'reopen') : button('Close course', 'toggle-course')}
@@ -184,7 +198,7 @@ function sessionPanel(course) {
       </div>` : ''}
     </article>`;
   };
-  return `${hero(course.name, `${showDate(date)} · ${course.time}`, { section: sessionSection })}
+  return `${hero(course.name, `${showDate(date)} · ${course.time}`, { section: sessionSection, art: ['register-clipboard'], compact: true })}
     <div class="toolbar"><div class="row-actions">${button('Register history', 'history')}${button('Course details', 'course')}
     ${shift(date, -7) >= course.start ? button('Previous session', 'session-back') : ''}
     ${button('Next session', 'session-next')}</div>
@@ -231,7 +245,7 @@ function historyPanel(course) {
         return `<td><div class="history-day">${attendance}${standard}</div></td>`;
       }).join('')}</tr>`;
   };
-  return `${hero('Register history', course.name, { section: 'courses' })}
+  return `${hero('Register history', course.name, { section: 'courses', art: ['register-clipboard'], compact: true })}
     <div class="toolbar"><div class="row-actions">${button('Course details', 'course')}
     ${shift(weekEnd, -56) >= course.start ? button('Earlier weeks', 'history-back') : ''}
     ${button('Later weeks', 'history-next')}</div></div>
@@ -337,7 +351,7 @@ function render() {
       updateCloudPanel();
       return;
     }
-    content.innerHTML = `<div class="stack">${hero('Set up your register', 'Enter the name you want to use for your backups.', { art: 'golden-retriever' })}
+    content.innerHTML = `<div class="stack">${hero('Set up your register', 'Enter the name you want to use for your backups.', { art: ['golden-retriever'] })}
       <article class="panel">
         <p>Use the same name if you set up the register on a replacement tablet.</p>
         <form data-form="owner">
