@@ -170,7 +170,7 @@ function sessionPanel(course) {
   const attendance = dog => {
     const reviewing = review.has(dog.id);
     const currentMark = entries[dog.id];
-    return `<article class="panel dog-row${reviewing ? ' removal-row' : ''}">
+    return `<article class="panel dog-row${reviewing ? ' removal-row' : ''}" data-learner="${dog.id}" tabindex="-1" aria-label="${escape(dog.name)}">
       <div class="attendance-info">
         <div class="attendance-name">
           <div class="attendance-title"><h3>${escape(dog.name)}</h3>${standardBadge(standardOn(dog, date))}</div>
@@ -229,23 +229,28 @@ function historyPanel(course) {
         }
         if (course.closed.includes(day)) return '<td>Closed</td>';
         if (courseClosedOn(course, day) && !mark) return '<td>Closed</td>';
-        const standard = (mark || enrolledOn(dog, day)) ? standardBadge(standardOn(dog, day)) : '';
+        if (!mark && !enrolledOn(dog, day)) return '<td></td>';
+        const level = mark ? standardOn(dog, day) : '';
         const threshold = mark === '–' && streak(course, dog, day) === REMOVAL_THRESHOLD;
         if (threshold) showThresholdKey = true;
         const attendance = threshold
           ? `<span class="register-mark threshold-mark" data-mark="–" role="img" aria-label="Removal threshold reached: ${REMOVAL_THRESHOLD} consecutive no-call absences">${icon('warning')} –</span>`
           : registerMark(mark);
-        return `<td><div class="history-day">${attendance}${standard}</div></td>`;
+        const label = [dog.name, showDate(day), MARKS.find(([value]) => value === mark)?.[1] || 'Unmarked',
+          level && STANDARDS.find(([value]) => value === level)?.[1], threshold && 'Removal threshold reached']
+          .filter(Boolean).join(', ');
+        return `<td class="history-cell">${button(attendance + standardBadge(level), 'history-date',
+          `class="history-day" data-date="${day}" data-dog="${dog.id}" aria-label="${escape(label)}"`, null)}</td>`;
       }).join('')}</tr>`;
   };
   return `${hero('Register history', course.name, { section: 'courses' })}
     <div class="toolbar"><div class="row-actions">${button('Course details', 'course')}
     ${shift(weekEnd, -56) >= course.start ? button('Earlier weeks', 'history-back') : ''}
     ${button('Later weeks', 'history-next')}</div></div>
-    <section class="stack"><p id="weekly-help" class="muted">Select a date to open its register. A medal shows the standard recorded for that date.</p>
+    <section class="stack"><p id="weekly-help" class="muted">Tap a date or an attendance cell to review or edit that register. Blank cells have no attendance mark.</p>
     <div class="panel table-scroll" tabindex="0" aria-label="Register history" aria-describedby="weekly-help">
-    <table><thead><tr><th scope="col">Dog and handler</th>${dates.map(day => `<th scope="col">${button(
-      shortDate.format(fromKey(day)), 'history-date', `data-date="${day}" aria-label="${showDate(day)}"`)}</th>`).join('')}</tr></thead><tbody>
+    <table><thead><tr><th scope="col">Dog and handler</th>${dates.map(day => `<th scope="col" class="history-cell">${button(
+      shortDate.format(fromKey(day)), 'history-date', `class="history-date" data-date="${day}" aria-label="${showDate(day)}"`)}</th>`).join('')}</tr></thead><tbody>
     ${visible.map(historyRow).join('') ||
       `<tr><td colspan="${dates.length + 1}">No dogs enrolled for these dates.</td></tr>`}</tbody></table></div>
     <p class="muted history-key">${MARKS.map(([mark, label]) => mark + ' ' + label).join(' · ')}
@@ -531,6 +536,13 @@ document.addEventListener('click', event => {
     }
     render();
     if (action === 'mark') content.querySelector(`[data-dog="${dog}"][data-mark="${mark}"]`)?.focus({ preventScroll: true });
+    if (action === 'history-date') {
+      const learner = dog && content.querySelector(`[data-learner="${dog}"]`);
+      const destination = learner || content.querySelector('.hero h1');
+      destination.tabIndex = -1;
+      destination.focus({ preventScroll: true });
+      destination.scrollIntoView({ block: 'nearest' });
+    }
   } catch (error) {
     status.textContent = error.message;
   }

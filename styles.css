@@ -158,7 +158,12 @@ tbody .after-departure, tbody tr:nth-child(even) .after-departure, .departure-sw
 .after-departure, .departure-label { color: #425360; }
 .after-departure { font-size: .875rem; }
 .history-handler { display: block; font-weight: 500; color: var(--muted); }
-.history-day { display: grid; justify-items: center; gap: 3px; }
+.history-cell { padding: 0; border-inline-end: 1px solid var(--line); }
+.history-day, .history-date { width: 100%; border: 0; border-radius: 0; background: transparent; }
+.history-day { padding: 4px 6px; }
+.history-day .button-label { display: grid; justify-items: center; gap: 3px; }
+.history-day:hover, .history-date:hover { background: #e0eee6; }
+.history-day:focus-visible, .history-date:focus-visible { outline-offset: -3px; }
 .learner-standard { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); }
 .standard-badge {
   display: inline-flex;
